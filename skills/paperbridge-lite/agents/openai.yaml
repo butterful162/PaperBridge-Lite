@@ -1,0 +1,6 @@
+interface:
+  display_name: "PaperBridge-Lite Beta"
+  short_description: "Plan and check local PDF layout in the experimental Beta"
+  default_prompt: "Use $paperbridge-lite-beta to collect the local plan for this PDF."
+policy:
+  allow_implicit_invocation: false
