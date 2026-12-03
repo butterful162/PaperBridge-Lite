@@ -1,4 +1,4 @@
-# PaperBridge-Lite v0.1.0-beta.1
+# PaperBridge-Lite v0.1.0-beta.2 (RC_TEST_ONLY)
 
 PaperBridge-Lite is an experimental, Agent-assisted tool for translating English research PDFs into Chinese. It writes a Chinese PDF and a side-by-side English–Chinese PDF. This Beta was tested on Windows x64 with CPython 3.12.10. It uses the official Sign in with ChatGPT preview and the eligible usage of your own subscription. The CLI requires neither a Codex installation nor a separate API key.
 
@@ -7,6 +7,8 @@ One 18-page paper reached L1 in the SIWC Beta after four local candidate reviews
 ## Install on Windows x64
 
 Install 64-bit **CPython 3.12** and a trusted, complete Windows **Poppler** distribution, including its DLLs and data. Extract the source to a writable directory and run PowerShell there as a regular user.
+
+The installer preserves its inline Python checks in Windows PowerShell 5.1. Chinese characters and spaces are supported in the installation path. On Windows without long paths enabled, use a short root on a local drive, such as `\PaperBridge-Lite`; longer paths can exceed limits in Windows or its dependencies.
 
 ```powershell
 .\install.ps1 -Warmup -PopplerExe "PATH_TO_POPPLER\pdftoppm.exe"
@@ -18,6 +20,10 @@ $entry = ".\skills\paperbridge-lite\scripts\entry.py"
 Omit `-PopplerExe` if `pdftoppm.exe` is on PATH. Pass `-PythonExe` if Python is outside the Windows launcher. Paths may contain spaces or Chinese characters. The installer creates a local venv from hash-locked wheels. `-Warmup` fetches the pinned BabelDOC assets locally. An optional `-Wheelhouse` supplies an existing directory of matching wheels. To use the optional Codex Skill, include `-InstallSkill` and explicitly invoke `$paperbridge-lite-beta`. The installer refuses to overwrite an existing Skill of that name. [Dependencies and asset sources](THIRD_PARTY_NOTICES.md)
 
 ## Plan, translate, and check
+
+With the Skill, select a PDF and ask for both translations in one message. For example, ask to translate a paper with GPT-6.2 Sol at High and save the pair to a chosen folder. The Agent checks local prerequisites and opens the normal interactive translation. An eligible existing session needs one native SEND. You enter it yourself; the Agent handles readback, actual PDF review, and export of an approved pair. A valid online continuation needs a new SEND. Offline continuation and re-export use existing local evidence.
+
+Omit `--reasoning-effort` or use `default` for the original service settings. `low` and `high` are qualified for `gpt-6.2-sol` through the official SIWC route, subject to the active account's model catalog and service acceptance. The synthetic qualification establishes request acceptance, while paper quality still requires actual review. [Qualification notes](REASONING_SIWC_zh.md)
 
 ```powershell
 $paper = "PATH_TO_PAPER.pdf"
@@ -38,10 +44,20 @@ Use a fresh run ID for every attempt. An accepted layout writes the two PDFs und
 
 ## Delivery levels and known limitations
 
+For an upgrade, extract into a new directory and keep the beta.1 installation and its tasks intact. Install independently and use a separate Skill root for validation. Switch back to the original entry to roll back. After moving tools or installation files, rerun doctor. An invalid explicit Poppler path must be corrected. A stale older record can fall back to a validated PATH candidate and reports that choice. Recreate a relocated venv with the installer if its Python launcher no longer works.
+
 - **L1** Complete Chinese prose and external captions, with original formulas, figure/table interiors and bibliography preserved. Review both actual PDFs before accepting.
 - **L2** After explicit approval, an Agent may retain a specific difficult source passage as native drawing and provide its complete Chinese translation and location in a note. This is a manual, task-specific option.
 - **L3** Stop delivery for material omissions, damaged content, serious translation errors or unresolved protection checks. Keep task evidence and validated candidates.
 
 These levels are review outcomes. The CLI reports candidate, check or blocked status. Complex formulas may have misplaced bars or accents. Tables, split captions and mixed-page bibliography can require manual scope checks. PDF extraction can join words and trigger candidate rejection. Chinese line breaks, whitespace and internal PDF jumps can differ. This Beta has limited real-paper coverage. Visual and semantic review remain necessary. The supported platform is the Windows x64 environment described above.
 
+A fresh external Windows host, the first full online install and a physical 8 GB device remain untested. User takeover of the native prompt in the actual Codex desktop host is pending final validation.
+
 [简体中文](README_zh.md) · [Changelog](CHANGELOG.md) · [License](LICENSE)
+
+## Choose a delivery directory
+
+Append `--output-dir ".\PDF Output"` to the usual translate command. The normal SIWC SEND is required as before. The entry runs independent readback with or without a custom destination and prints the review targets. Once the actual two PDFs have been reviewed, run `export RUN_ID --reviewed READBACK_ID` at the same entry. This publishes a two-PDF `RUN_ID` folder by a same-volume directory rename and writes the delivery receipt to the internal task. Use `export ... --output-dir PATH` to choose another destination without translation or authentication. An older layout needs a fresh local `check RUN_ID` to issue a review ID.
+
+Relative paths are based on the caller's directory. Use a direct local Windows path. A missing directory is created at export. Existing unrelated output bundles are preserved. Omit `--output-dir` to keep both checked PDFs in the internal task.

@@ -10,8 +10,9 @@ import pymupdf as pdf
 from io import BytesIO
 from pypdf import PdfReader, PdfWriter
 
-from native_regions import native_form, occurrences, remove_complement
-from paperbridge.links import clean_link, insert_preserved_link, verify_links
+from native_regions import (contained_form_calls, native_form, occurrences, omit_form_calls,
+                            remove_complement, replay_form_calls)
+from paperbridge.link_restoration import rebuild_links, skip_counts, verify_restored
 
 REF = re.compile(r"(?i)(?:\d+\.?\s+)?(?:References|Bibliography)")
 END = re.compile(r"(?i)(?:[A-Z0-9]+\.?\s+)?(?:Appendix|Appendices|Supplementary(?: Materials?)?)"
@@ -21,6 +22,23 @@ ENTRY = re.compile(r"(?m)^\s*(?:\[\d+\]|\d+\.)\s+(?=[A-Za-z])")
 AUTHOR = re.compile(r"(?m)^[A-Z][\w’'-]+,\s+[A-Z]\..*\b(?:19|20)\d\d\b")
 CAPTION = re.compile(r"(?i)^\s*(?:Fig(?:ure)?\.?|Table)\s*\d+\s*[:.]")
 LISTING = re.compile(r"(?i)^\s*(?:Code\s+)?Listing\s*\d+\s*[:.]")
+PAGE_COUNT = re.compile(r"(?i)Page\s+(\d+)\s+of\s+(\d+)")
+
+
+def pagination_footer(block_lines, page, total):
+    """Recognize a bottom-margin text block with its own matching page counter."""
+    lines = [(pdf.Rect(line["bbox"]), " ".join("".join(s["text"] for s in line["spans"]).split()))
+             for line in block_lines]
+    counters = [(box, match) for box, text in lines if (match := PAGE_COUNT.fullmatch(text))]
+    if len(counters) != 1:
+        return False
+    box, match = counters[0]
+    return (
+        tuple(map(int, match.groups())) == (page.number + 1, total)
+        and box.y0 >= .94 * page.rect.height and box.x0 > .65 * page.rect.width
+        and all(abs(r.y0 - box.y0) <= 2 and abs(r.y1 - box.y1) <= 2
+                and r.width < .23 * page.rect.width for r, _ in lines)
+    )
 
 
 def bibliography(document):
@@ -30,6 +48,8 @@ def bibliography(document):
         rows = []
         for block in p.get_text("dict")["blocks"]:
             block_lines = block.get("lines", [])
+            if pagination_footer(block_lines, p, len(document)):
+                continue  # role boundary only: the page's original paint is untouched
             block_text = " ".join(" ".join("".join(s["text"] for s in line["spans"]).split())
                                   for line in block_lines)
             if len(block_lines) > 1 and (REF.fullmatch(block_text) or END.fullmatch(block_text)):
@@ -283,6 +303,175 @@ def padded(rect, amount):
     return pdf.Rect(rect.x0-amount,rect.y0-amount,rect.x1+amount,rect.y1+amount)
 
 
+def verify_isolation(original, current, box, carrier, cut, *, form=False):
+    """Certify a recovered carrier and its actual extraction and clearance."""
+    with pdf.open(stream=carrier, filetype="pdf") as native, pdf.open(stream=cut, filetype="pdf") as cleared:
+        reference = occurrences(original, box)
+        actual = occurrences(native[0], box)
+        if ([key for key, _ in reference] != [key for key, _ in actual]
+                or native[0].get_text() != original.get_text(clip=box)
+                or occurrences(cleared[0], box)):
+            return None
+        hidden = [row for row in occurrences(native[0]) if pdf.Point(row[1][:2]) not in box]
+        # Native Forms can contain intrinsically clipped traces. The original
+        # page must already contain every such trace, and none may be extractable.
+        if hidden and (not form or Counter(hidden) - Counter(occurrences(original))):
+            return None
+        movement = max((abs(a - b) for (_, x), (_, y) in zip(reference, actual, strict=True)
+                        for a, b in zip(x, y, strict=True)), default=0)
+        if movement > .001:
+            return None
+        checks = []
+        exterior_checks = []
+        for scale in (1, 2, 3):
+            interior = delta(paint(original, box, scale=scale), paint(native[0], box, scale=scale))
+            exterior = delta(outside(current, box, scale=scale), outside(cleared[0], box, scale=scale))
+            if (outside(native[0], box, scale=scale).min() != 255
+                    or max(interior, exterior) > (2 if form else 0)
+                    or paint(cleared[0], box, scale=scale).min() != 255):
+                return None
+            checks.append(interior)
+            exterior_checks.append(exterior)
+        if any(exterior_checks):
+            # For native replay, the existing two-level pixel tolerance alone
+            # does not prove that a neighboring formula or caption survived.
+            traces = [[(key, values) for key, values in occurrences(p)
+                       if pdf.Point(values[:2]) not in box] for p in (current, cleared[0])]
+            if len(traces[0]) != len(traces[1]) or any(
+                left != right or max(abs(a-b) for a, b in zip(x, y, strict=True)) > .001
+                for (left, x), (right, y) in zip(*traces, strict=True)
+            ):
+                return None
+        return {"carrier_sha256": sha256(carrier).hexdigest(), "glyph_count": len(actual),
+                "max_glyph_delta_pt": movement, "source_clipped_traces": len(hidden),
+                "pixel_check_scales": [1, 2, 3], "interior_max_deltas": checks,
+                "exterior_max_deltas": exterior_checks, "pixel_checks_exact": not any(checks + exterior_checks)}
+
+
+def original_captions(page):
+    return [(pdf.Rect(block[:4]), block[4]) for block in page.get_text("blocks")
+            if block[6] == 0 and (CAPTION.match(block[4]) or LISTING.match(block[4]))]
+
+
+def matches_glyphs(expected, actual):
+    return len(expected) == len(actual) and all(
+        left == right and max(abs(a-b) for a, b in zip(x, y, strict=True)) <= .001
+        for (left, x), (right, y) in zip(expected, actual, strict=True))
+
+
+def caption_partition(original, current, box, touching, carrier, cut, proof):
+    """Confirm complete outside captions when only their coarse rectangles intersect."""
+    if any(proof["exterior_max_deltas"]):
+        return None
+    recognized = original_captions(original)
+    matched = {}
+    with pdf.open(stream=carrier, filetype="pdf") as native, pdf.open(stream=cut, filetype="pdf") as cleared:
+        before, after = ([row for row in occurrences(page) if pdf.Point(row[1][:2]) not in box]
+                         for page in (current, cleared[0]))
+        if not matches_glyphs(before, after):
+            return None
+        for region in touching:
+            source_text = original.get_text(clip=region)
+            candidates = [(bounds, text) for bounds, text in recognized
+                          if bounds.intersects(region) and source_text == text]
+            if len(candidates) != 1:
+                return None
+            bounds, text = candidates[0]
+            glyphs = occurrences(original, bounds)
+            if (not glyphs or occurrences(native[0], bounds) or native[0].get_text(clip=bounds)
+                    or cleared[0].get_text(clip=bounds) != text
+                    or not matches_glyphs(glyphs, occurrences(cleared[0], bounds))
+                    or any(pdf.Point(position[:2]) in box for _, position in glyphs)):
+                return None
+            matched[tuple(bounds)] = {"rect": list(bounds), "glyph_count": len(glyphs),
+                                      "text_sha256": sha256(text.encode("utf-8")).hexdigest()}
+    return list(matched.values())
+
+
+def form_isolation(original, current, reader, detected, allowed, captions=()):
+    """Recover complete source Forms whose native footprint proves the bounds."""
+    selected = contained_form_calls(reader, original.number, original, detected)
+    if not selected:
+        return None
+    box = pdf.Rect(detected)
+    for _, bounds, _, _ in selected:
+        box |= bounds
+    box = pdf.Rect(box.irect)
+    if not padded(detected, 12).contains(box) or not allowed(box):
+        return None
+    touching = [c for c in captions if box.intersects(c)]
+    raw_cut = omit_form_calls(reader, original.number, selected)
+    with replay_form_calls(reader, original.number, selected) as replay:
+        with pdf.open(stream=raw_cut, filetype="pdf") as complement:
+            if paint(complement[0], box).min() != 255:
+                # Keep additional labels native too. Verification checks the
+                # recombined region against the whole original, not either layer.
+                with remove_complement(complement, 0, box) as labels, pdf.open() as merged:
+                    page = merged.new_page(width=original.rect.width, height=original.rect.height)
+                    page.show_pdf_page(original.rect, replay, 0)
+                    page.show_pdf_page(original.rect, labels, 0)
+                    carrier = merged.tobytes(garbage=4, deflate=True)
+            else:
+                carrier = replay.tobytes(garbage=4, deflate=True)
+    # A previously cleared page has different operation indexes. Rebind the
+    # selected geometry to its independent stream before performing deletion.
+    if current is not original:
+        with pdf.open() as staged:
+            staged.insert_pdf(current.parent, from_page=current.number, to_page=current.number,
+                              links=False, annots=False)
+            staged_reader = PdfReader(BytesIO(staged.tobytes()))
+            calls = contained_form_calls(staged_reader, 0, staged[0], detected)
+            if [item[1] for item in selected] != [item[1] for item in calls]:
+                return None
+            raw_cut = omit_form_calls(staged_reader, 0, calls)
+    with pdf.open(stream=raw_cut, filetype="pdf") as cut_page:
+        if paint(cut_page[0], box).min() != 255 or occurrences(cut_page[0], box):
+            if touching:
+                return None  # The unmodified caption side must already be clean.
+            raw_cut = removed(cut_page[0], box)
+    if raw_cut is None:
+        return None
+    proved = verify_isolation(original, current, box, carrier, raw_cut, form=True)
+    if proved is not None:
+        if touching:
+            boundary = caption_partition(original, current, box, touching, carrier, raw_cut, proved)
+            if not boundary:
+                return None
+            proved["caption_boundary"] = boundary
+        return box, carrier, raw_cut, {**proved, "form_xrefs": [ref.idnum for _, _, _, ref in selected]}
+    return None
+
+
+def covers_detected_paint(original, detected, box):
+    for scale in (1, 2, 3):
+        remaining = paint(original, scale=scale).copy()
+        x0, y0, x1, y1 = ((box & original.rect) * scale).irect
+        remaining[y0:y1, x0:x1] = 255
+        x0, y0, x1, y1 = ((detected & original.rect) * scale).irect
+        if np.any(remaining[y0:y1, x0:x1] != 255):
+            return False
+    return True
+
+
+def complete_reviewed_table(original, detected, box):
+    """Check all table paint inside the original detection, allowing proven caption text."""
+    captions = [bounds for bounds, text in original_captions(original)
+                if bounds.intersects(detected) and original.get_text(clip=bounds) == text]
+    if not captions:
+        return covers_detected_paint(original, detected, box)
+    if any(pdf.Point(position[:2]) not in box
+           and not any(pdf.Point(position[:2]) in c for c in captions)
+           for _, position in occurrences(original, detected)):
+        return False
+    # Keep all paths and images, including any rule inside the caption's
+    # extraction box. Removing caption rectangles from the pixels would hide it.
+    with pdf.open() as scratch:
+        scratch.insert_pdf(original.parent, from_page=original.number, to_page=original.number,
+                           links=False, annots=False)
+        erase(scratch[0], scratch[0].rect, images=0, graphics=0)
+        return not occurrences(scratch[0]) and covers_detected_paint(scratch[0], detected, box)
+
+
 def apply_bound_regions(source, working, reader, plans, refusals, captions, regions, evidence):
     """Resolve explicitly reviewed failures without changing automatic protection."""
     for item in regions:
@@ -295,12 +484,20 @@ def apply_bound_regions(source, working, reader, plans, refusals, captions, regi
             raise ValueError("Bound region must identify exactly one current isolation refusal")
         (refusal,) = matches
         box = pdf.Rect(item["rect"])
+        detected = pdf.Rect(refusal["rect"])
         original, current = source[page_number - 1], working[page_number - 1]
+        touching = [pdf.Rect(c) for c in captions[page_number] if box.intersects(pdf.Rect(c))]
         if (box.is_empty or not original.rect.contains(box)
-                or (box & pdf.Rect(refusal["rect"])).get_area() < .9 * box.get_area()
-                or any(box.intersects(pdf.Rect(c)) for c in captions[page_number])
+                or (box & detected).get_area() < .9 * box.get_area()
+                or (touching and role not in ("figure", "table"))
                 or any(box.intersects(old) for _, old, _ in plans.get(page_number, ()))):
             raise ValueError("Bound region overlaps protected or caption paint, or its boundary is unproved")
+        if touching and any(occurrences(original, box & c) for c in touching):
+            raise ValueError("Bound region overlaps caption paint")
+        if role == "figure" and not covers_detected_paint(original, detected, box):
+            raise ValueError("Bound region leaves original figure paint unprotected")
+        if role == "table" and not complete_reviewed_table(original, detected, box):
+            raise ValueError("Bound region leaves original table paint unprotected")
         text = original.get_text(clip=box)
         if not text.strip() or sha256(text.encode("utf-8")).hexdigest() != item["text_sha256"]:
             raise ValueError("Bound region text differs from the reviewed original")
@@ -314,27 +511,15 @@ def apply_bound_regions(source, working, reader, plans, refusals, captions, regi
             origin = "previously_cleared_page"
         if carrier is None or cut is None:
             raise ValueError(f"Bound region failed original protection on page {page_number}: {reason}")
-        with pdf.open(stream=carrier, filetype="pdf") as native, pdf.open(stream=cut, filetype="pdf") as cleared:
-            reference = occurrences(original, box)
-            actual = occurrences(native[0])
-            if (not reference or len(reference) != len(actual)
-                    or [key for key, _ in reference] != [key for key, _ in actual]
-                    or native[0].get_text(clip=box) != text):
-                raise ValueError("Bound region changes original text or glyph identity")
-            movement = max(abs(a - b) for (_, left), (_, right) in zip(reference, actual, strict=True)
-                           for a, b in zip(left, right, strict=True))
-            if movement > .001 or occurrences(cleared[0], box):
-                raise ValueError("Bound region moves original glyphs or leaves text behind")
-            for scale in (1, 2, 3):
-                if (outside(native[0], box, scale=scale).min() != 255
-                        or delta(paint(original, box, scale=scale), paint(native[0], box, scale=scale)) != 0
-                        or paint(cleared[0], box, scale=scale).min() != 255
-                        or delta(outside(current, box, scale=scale),
-                                 outside(cleared[0], box, scale=scale)) != 0):
-                    raise ValueError("Bound region changes original or adjacent paint")
-            evidence.append({**item, "carrier_origin": origin, "carrier_sha256": sha256(carrier).hexdigest(),
-                             "glyph_count": len(actual), "max_glyph_delta_pt": movement,
-                             "pixel_check_scales": [1, 2, 3], "pixel_checks_exact": True})
+        proof = verify_isolation(original, current, box, carrier, cut)
+        if not proof or not proof["glyph_count"]:
+            raise ValueError("Bound region changes original text, glyphs or adjacent paint")
+        if touching:
+            boundary = caption_partition(original, current, box, touching, carrier, cut, proof)
+            if not boundary:
+                raise ValueError("Bound region overlaps caption paint or cannot prove caption separation")
+            proof["caption_boundary"] = boundary
+        evidence.append({**item, "method": "reviewed_manifest", "carrier_origin": origin, **proof})
         replace_page(working, page_number - 1, cut)
         plans.setdefault(page_number, []).append((role, box, carrier))
         refusals.remove(refusal)
@@ -351,6 +536,8 @@ def prepare(source_path, target, model, *, bound_regions=(), region_evidence=Non
             if n in whole:
                 continue
             detected=visual_boxes(page,model)
+            mixed_footer = n in mixed and any(pagination_footer(block.get("lines", []), page, len(source))
+                                             for block in page.get_text("dict")["blocks"])
             external=[r for role,r in detected if role.endswith("_caption")]
             external.extend(pdf.Rect(b[:4]) for b in page.get_text("blocks") if b[6]==0 and CAPTION.match(b[4]))
             code, code_captions = listings(page)
@@ -359,6 +546,7 @@ def prepare(source_path, target, model, *, bound_regions=(), region_evidence=Non
             areas=[(role,r) for role,r in detected if role in ("figure","table")]
             areas.extend(("bibliography",r) for r in mixed.get(n,[]))
             areas.extend(("listing",r) for r in code)
+            pending = []
             for role,bounds in areas:
                 forms = ["/"+name for _,name,parent,_ in page.get_xobjects() if parent==0] if role=="figure" else []
                 frames=[pdf.Rect(d["rect"]) for d in page.get_drawings(extended=True)
@@ -384,12 +572,56 @@ def prepare(source_path, target, model, *, bound_regions=(), region_evidence=Non
                     staged = working[page.number] if plans.get(n) else None
                     native,replacement,error=safely_isolate(source,page,box,forms,reader,staged=staged)
                     if native is not None:
+                        proof = None
+                        if role == "bibliography" and mixed_footer:
+                            proof = verify_isolation(page, staged if staged is not None else page,
+                                                     box, native, replacement)
+                            if proof is None:
+                                reasons.append("footer boundary failed original glyph and paint checks")
+                                continue
                         plans.setdefault(n,[]).append((role,box,native))
                         replace_page(working, page.number, replacement)
+                        if proof is not None and region_evidence is not None:
+                            region_evidence.append({"page": n, "role": role, "rect": list(box),
+                                                    "method": "automatic_bibliography_boundary", **proof})
                         break
                     reasons.append(error)
                 else:
-                    refusals.append({"page":n,"role":role,"rect":list(bounds),"reasons":sorted(set(reasons))})
+                    pending.append({"page":n,"role":role,"rect":list(bounds),"reasons":sorted(set(reasons))})
+            for item in pending:
+                bounds = pdf.Rect(item["rect"])
+
+                def allowed(box):
+                    return (page.rect.contains(box)
+                            and not any(box.intersects(old) for _, old, _ in plans.get(n, ())))
+
+                current = working[page.number] if plans.get(n) else page
+                recovered = None
+                method = "automatic_cascade"
+                if current is not page:
+                    for margin in (1.5, .5, 2.5, 0):
+                        box = pdf.Rect(padded(bounds, margin).irect) & page.rect
+                        if not allowed(box) or any(box.intersects(c) for c in external):
+                            continue
+                        carrier, cut, _ = safely_isolate(working, current, box, [], reader)
+                        if carrier is not None and (proof := verify_isolation(page, current, box, carrier, cut)):
+                            recovered = box, carrier, cut, proof
+                            break
+                if recovered is None and item["role"] == "figure":
+                    try:
+                        recovered = form_isolation(page, current, reader, bounds, allowed, external)
+                    except (KeyError, ValueError, TypeError, IndexError):
+                        recovered = None  # unsupported or ambiguous native Form state
+                    method = "automatic_native_form"
+                if recovered is None:
+                    refusals.append(item)
+                    continue
+                box, carrier, cut, proof = recovered
+                replace_page(working, page.number, cut)
+                plans.setdefault(n, []).append((item["role"], box, carrier))
+                if region_evidence is not None:
+                    region_evidence.append({**item, "detected_rect": item["rect"], "rect": list(box),
+                                            "method": method, **proof})
         if bound_regions:
             apply_bound_regions(source, working, reader, plans, refusals, captions, bound_regions,
                                 region_evidence if region_evidence is not None else [])
@@ -406,7 +638,7 @@ def restore(translated, source, plans, whole, target, lines, candidates, font_di
                 output.insert_pdf(rendered,from_page=n-1,to_page=n-1,links=False,annots=False)
             for role,box,data in plans.get(n,[]):
                 page=output[-1]
-                if paint(page,box).min()!=255 or any(pdf.Point(v[:2]) in box for _,v in occurrences(page)):
+                if occurrences(page, box) or any(paint(page, box, scale=s).min() != 255 for s in (1, 2, 3)):
                     raise ValueError(f"Page {n} {role} position is occupied after typesetting")
                 with pdf.open(stream=data,filetype="pdf") as carrier:
                     page.show_pdf_page(box,carrier,0,clip=box)
@@ -417,49 +649,6 @@ def restore(translated, source, plans, whole, target, lines, candidates, font_di
 
             paint_lines(output, lines, candidates, font_dir)
         output.save(target,garbage=4,deflate=True)
-
-
-def add_links(source, target, translated, plans, whole, *, english=False, offset=0):
-    rows, skipped = [], {}
-    page_map = {p.number: p.number for p in source}
-    for page in source:
-        for raw in page.get_links():
-            link = clean_link(source, raw)
-            origin = raw["from"]
-            internal = raw["kind"] in (pdf.LINK_GOTO, pdf.LINK_NAMED)
-            reason = None
-            if internal and (raw.get("page") not in page_map or not isinstance(raw.get("to"),pdf.Point)):
-                reason = "unresolved internal destination"
-            elif not internal and (raw["kind"] != pdf.LINK_URI
-                                   or not re.match(r"(?i)^(https?://|mailto:)",raw.get("uri",""))):
-                reason = "unsupported action"
-            elif any(kind=="xref" for kind,_ in link["appearance"].values()):
-                reason = "indirect link appearance"
-            if not reason and not english and page.number+1 not in whole and not any(
-                    box.contains(origin) for _,box,_ in plans.get(page.number+1,[])):
-                translated_page = translated[page.number]
-                anchor = raw.get("uri","") if not internal else " ".join(page.get_text(clip=origin).split())
-                if internal and not re.fullmatch(r"\[(?:\d+(?:\s*,\s*\d+)*)\]|(?:Figure|Fig\.?|Table|Section)\s+\d+[.\d]*",anchor):
-                    anchor = ""
-                # An unchanged, unique visible anchor can move with reflow.
-                hits = translated_page.search_for(anchor) if anchor else []
-                if len(hits)==1 and " ".join(translated_page.get_text(clip=hits[0]).split())==anchor:
-                    origin=hits[0]
-                else:
-                    reason="translated anchor cannot be uniquely mapped"
-            if not reason and internal and not english and raw["page"]+1 not in whole and not any(
-                    raw["to"] in padded(box, 2) for _,box,_ in plans.get(raw["page"]+1,[])):
-                reason="translated destination position unverified"
-            if reason:
-                skipped[reason]=skipped.get(reason,0)+1
-                continue
-            rect=origin+pdf.Rect(offset,0,offset,0)
-            if internal and offset:
-                link["to"][0]+=offset
-            insert_preserved_link(target[page.number],link,rect,page_map)
-            rows.append({"source":link,"output_page":page.number,"rectangles":[list(rect)],
-                         "anchor_method":"original left" if english else "verified translated side"})
-    return rows,skipped
 
 
 def compact(path):
@@ -491,6 +680,9 @@ def finish(translated, source, plans, whole, outputs, folder, refusals, *, live=
     result={}
     label = "Academic translation" if live else "TEST_ONLY"
     subject = "Personal research reading copy" if live else "Deterministic layout test"
+    regions = {n:[tuple(box) for _,box,_ in entries] for n,entries in plans.items()}
+    bibliography = {n:[tuple(box) for role,box,_ in entries if role=="bibliography"]
+                    for n,entries in plans.items()}
     with pdf.open(source) as original,pdf.open(temp) as zh:
         with pdf.open() as dual:
             for sp,zp in zip(original,zh,strict=True):
@@ -498,26 +690,23 @@ def finish(translated, source, plans, whole, outputs, folder, refusals, *, live=
                 page=dual.new_page(width=2*w,height=h)
                 page.show_pdf_page(pdf.Rect(0,0,w,h),original,sp.number)
                 page.show_pdf_page(pdf.Rect(w,0,2*w,h),zh,zp.number)
-            left,left_skips=add_links(original,dual,zh,plans,whole,english=True)
-            # The runner accepts standard fixed-size paper pages; different
-            # source widths would require per-page annotation destinations.
-            right,right_skips=[],{"mixed widths":sum(len(p.get_links()) for p in original)}
-            if all(p.rect.width==original[0].rect.width for p in original):
-                right,right_skips=add_links(original,dual,zh,plans,whole,offset=original[0].rect.width)
+            rebuild_links(source,dual,regions,whole,("left","right"),bibliography)
             dual.set_metadata({"title":f"{source.stem} - {label} English and Chinese","subject":subject})
             dual.save(outputs[1],garbage=4,deflate=True)
-        mono,mono_skips=add_links(original,zh,zh,plans,whole)
+        rebuild_links(source,zh,regions,whole,("mono",),bibliography)
         zh.set_metadata({"title":f"{source.stem} - {label} Chinese","subject":subject})
         zh.save(outputs[0],garbage=4,deflate=True)
-        page_map={p.number:p.number for p in original}
-        for name,path,links,skips in (("mono",outputs[0],mono,mono_skips),
-                                     ("dual",outputs[1],left+right,{"left":left_skips,"right":right_skips})):
+        for name,path,sides in (("mono",outputs[0],("mono",)),
+                                ("dual",outputs[1],("left","right"))):
             compression=compact(path)
-            with pdf.open(path) as final:
-                verified=verify_links(final,None,links,page_map)
-                if sum(len(p.get_links()) for p in final)!=len(verified):
-                    raise ValueError("Unexpected extra link")
-            result[name]={"verified_links":len(verified),"skipped_links":skips,"compression":compression}
+            proof=verify_restored(source,path,regions,whole,sides,bibliography)
+            skipped={side:skip_counts(proof["skipped"],side) for side in sides}
+            result[name]={"verified_links":len(proof["matches"]),
+                          "skipped_links":skipped["mono"] if name=="mono" else skipped,
+                          "compression":compression}
+            if name=="dual":
+                for side in sides:
+                    result[name][f"{side}_links"]=sum(m["side"]==side for m in proof["matches"])
         result["upstream_regions"]=[]
         with pdf.open(outputs[0]) as final:
             for refusal in refusals:
@@ -526,7 +715,5 @@ def finish(translated, source, plans, whole, outputs, folder, refusals, *, live=
                 exact=delta(paint(original[n],b),paint(final[n],b))<=2 and (
                     original[n].get_text(clip=b)==final[n].get_text(clip=b))
                 result["upstream_regions"].append({**refusal,"post_layout_preserved":exact})
-        result["dual"]["left_links"]=len(left)
-        result["dual"]["right_links"]=len(right)
     (folder/"finishing.json").write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding="utf-8")
     temp.unlink()

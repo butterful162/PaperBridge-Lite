@@ -201,6 +201,13 @@ def resume_candidates(source, work, specification, logical, policy):
     wanted = set(logical)
     repairs = specification["local_repairs"]
     if specification.get("scope_reconciled"):
+        from diagnostics import optional_record
+
+        previous_usage = optional_record(prior/"translation-usage.json")
+        previous_backend = previous_usage.get("backend")
+        if ((prior/"chain.json").is_file()
+                or isinstance(previous_backend,str) and previous_backend.startswith("siwc-")):
+            raise ValueError("The legacy scope-reconciled cache does not support SIWC tasks")
         if specification["plan_fingerprint"] != fingerprint(sorted(wanted)):
             raise ValueError("The zero-model translation plan changed")
         plan = json.loads((prior/"translation-plan.json").read_text(encoding="utf-8"))

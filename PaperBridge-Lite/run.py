@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 import argparse
-from hashlib import file_digest
+from contextlib import ExitStack
+from hashlib import file_digest, sha256
 from importlib.metadata import version
 import json
 import logging
@@ -19,9 +20,11 @@ HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parent
 sys.path.insert(0, str(PROJECT))
 
-from adapter import LocalServer, child_environment
-from paperbridge.daily.resources import budget, supervise
-from service import CodexCandidates, LitePolicy, Service, normalized, validate
+from adapter import AdapterError, LocalServer, child_environment
+from diagnostics import atomic_json, write_failure
+from document_terms import SCHEMA as DOCUMENT_TERM_SCHEMA, build as build_document_terms
+from paperbridge.daily.resources import DEFAULT, LOW_MEMORY, MODE_ENV, budget, supervise
+from service import CodexCandidates, LitePolicy, MARKERS, Service, fingerprint, normalized, validate
 
 
 def sha(path):
@@ -33,6 +36,56 @@ def write(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def translation_policy(terms=None, logical=None):
+    policy = LitePolicy(PROJECT/"translation-instructions.txt",PROJECT/"cv-glossary.json")
+    return policy if terms is None else policy.bind_document_terms(terms,logical)
+
+
+def document_term_audit(logical, translations, policy, failures):
+    findings = [{"unit":unit,**item} for unit,source in enumerate(logical)
+                if source in translations for item in policy.term_findings(source,translations[source])]
+    unresolved = [unit for unit,source in enumerate(logical) if failures.get(source)=="document_term_review"]
+    return {"findings":findings,"unresolved_units":unresolved}
+
+
+def require_document_term_audit(folder, logical, translations, policy, failures):
+    if policy.document_terms is None:
+        return
+    base = {"schema":1,"policy":policy.fingerprint,"units":len(logical),"reviewed":len(translations),
+            "candidate_sha256":fingerprint([(source,translations.get(source)) for source in logical])}
+    audit = None
+    try:
+        if not failures and (set(logical)!=translations.keys() or any(
+                not isinstance(target,str) or not target.strip() for target in translations.values())):
+            raise ValueError("Incomplete final candidate set")
+        audit = document_term_audit(logical,translations,policy,failures)
+        if not isinstance(audit,dict) or set(audit)!={"findings","unresolved_units"}:
+            raise ValueError("Missing final terminology audit result")
+        findings,unresolved = audit["findings"],audit["unresolved_units"]
+        valid_unit = lambda unit: type(unit) is int and 0<=unit<len(logical)
+        if (not isinstance(findings,list) or not isinstance(unresolved,list)
+                or any(not isinstance(item,dict) or not valid_unit(item.get("unit"))
+                       or type(item.get("blocking")) is not bool or not isinstance(item.get("code"),str)
+                       or not isinstance(item.get("term"),str) for item in findings)
+                or unresolved!=[unit for unit,source in enumerate(logical)
+                                if failures.get(source)=="document_term_review"]):
+            raise ValueError("Invalid final terminology audit result")
+        status = ("REVIEW_REQUIRED" if failures or any(item["blocking"] for item in findings)
+                  else "CHECKED_WITH_NOTES" if findings else "CHECKED")
+        atomic_json(folder/"document-term-audit.json",{**base,**audit,"status":status})
+    except Exception as error:
+        status = "AUDIT_FAILED"
+        write_failure(folder,"candidate_validation","reviewed",detail={"quality_gate":"final_document_terms",
+                      "audit_status":status,"audit_error_type":type(error).__name__})
+        atomic_json(folder/"document-term-audit.json",{**base,"status":status,
+                    "audit_error_type":type(error).__name__})
+        raise RuntimeError("Final terminology audit failed; see document-term-audit.json") from None
+    if status=="REVIEW_REQUIRED" and not failures:
+        write_failure(folder,"candidate_validation","reviewed",detail={"quality_gate":"final_document_terms",
+                      "audit_status":status})
+        raise RuntimeError("Final terminology review required; see document-term-audit.json")
+
+
 def read_bound_regions(path, source):
     spec = json.loads(path.read_text(encoding="utf-8-sig"))
     if (not isinstance(spec, dict) or set(spec) != {"source_sha256", "regions"}
@@ -42,7 +95,7 @@ def read_bound_regions(path, source):
     required = {"page", "role", "detected_rect", "rect", "text_sha256"}
     for item in spec["regions"]:
         if (not isinstance(item, dict) or set(item) != required or type(item["page"]) is not int
-                or item["page"] < 1 or item["role"] not in ("table", "bibliography")
+                or item["page"] < 1 or item["role"] not in ("table", "bibliography", "figure")
                 or not isinstance(item["text_sha256"], str)
                 or not re.fullmatch(r"[a-f0-9]{64}", item["text_sha256"])):
             raise ValueError("Malformed bound region protection")
@@ -101,13 +154,13 @@ def load_upstream():
     return SettingsModel, create_babeldoc_config, translate, DocLayoutModel
 
 
-def upstream(source, output, page_scope, endpoint, token, accent, api, layout=None):
+def upstream(source, output, page_scope, endpoint, token, accent, api, layout=None, workers=2):
     SettingsModel, create_babeldoc_config, translate, _ = api
     settings = SettingsModel.model_validate({
         "basic": {"debug": False, "disable_config_auto_save": True},
         "report_interval": 0.5,
         "translation": {"lang_in": "en", "lang_out": "zh", "output": str(output),
-                        "qps": 12, "pool_max_workers": 2, "no_auto_extract_glossary": True,
+                        "qps": 12, "pool_max_workers": workers, "no_auto_extract_glossary": True,
                         "ignore_cache": True, "min_text_length": 1},
         "pdf": {"pages": page_scope, "only_include_translated_page": False,
                 "formular_char_pattern": accent,
@@ -132,35 +185,67 @@ def upstream(source, output, page_scope, endpoint, token, accent, api, layout=No
     return Path(result.mono_pdf_path), Path(result.dual_pdf_path)
 
 
-def with_service(service, source, output, pages, accent, api, layout):
+def with_service(service, source, output, pages, accent, api, layout, workers=2):
     token = secrets.token_hex(24)
     with LocalServer(service, token, port=0) as server:
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
             return upstream(source, output, pages, f"http://127.0.0.1:{server.server_port}/v1",
-                            token, accent, api, layout)
+                            token, accent, api, layout, workers)
         finally:
             server.shutdown()
             thread.join()
 
 
+def scope_safety(folder, scope, inputs=None):
+    refused = scope["refused"]
+    ambiguous = scope["bibliography_ambiguous"]
+    nulls = [{"unit": i, "sha256": sha256(text.encode("utf-8")).hexdigest(), "count": text.count("\x00")}
+             for i, text in enumerate(inputs or (), 1) if "\x00" in text]
+    caption_errors = scope.get("caption_layout", {}).get("errors", ())
+    decoration_errors = scope.get("caption_decorations", {}).get("errors", ())
+    status = ("SCOPE_BLOCKED" if refused or ambiguous or nulls or caption_errors or decoration_errors else
+              "SCOPE_SAFE" if inputs is not None else "SCOPE_PENDING")
+    scope["safety"] = {"status": status, "unresolved_regions": len(refused),
+                       "ambiguous_bibliography_pages": ambiguous, "nul_units": nulls}
+    write(folder/"scope.json", scope)
+    return status
+
+
+def verify_final_caption_layout(folder, evidence, planned):
+    write(folder / "caption-layout-final-pass.json", evidence)
+    if evidence["errors"] or (planned is not None and evidence != planned):
+        raise ValueError("Caption layout proof is incomplete or changed during the final pass")
+
+
 def live_candidates(source, folder, working, pages, accent, api, layout, replacements, repairs,
-                    continuation=None, collect_plan=False, subscription=None):
+                    continuation=None, collect_plan=False, subscription=None, resource=DEFAULT, *, scope,recovery=None):
     from live import bind_splits, make_batches, reduce_layout_units, resume_candidates
 
+    if scope_safety(folder, scope) == "SCOPE_BLOCKED" and not collect_plan:
+        raise RuntimeError("SCOPE_BLOCKED before source collection; see scope.json")
     collection = Service(folder / "collect.jsonl", "", collect=True)
     # Reuse this invocation's public layout pass to enumerate actual input.
     # The passthrough files are transient and never enter the finalizer.
     scratch = folder / "collect"
     scratch.mkdir()
-    for path in with_service(collection, working, scratch, pages, accent, api, layout):
+    for path in with_service(collection, working, scratch, pages, accent, api, layout, resource.workers):
         if path.resolve().parent != scratch.resolve():
             raise ValueError("Unexpected collection output location")
         path.unlink(missing_ok=True)
     if collection.snapshot().get("errors") or not collection.observed:
         raise RuntimeError("Failed to enumerate live source units")
     inputs = list(collection.observed)
+    if recovery and recovery.get("wire_witness"):
+        from recovery import fingerprint, restore_wire_order
+
+        sealed = recovery["wire_plan"]
+        observed = inputs
+        inputs = restore_wire_order(observed,collection.occurrences,sealed,recovery["wire_witness"])
+        write(folder/"offline-wire-order.json",{"plan_id":sealed["plan_id"],"wire_units":len(inputs),
+                    "observed_wire_sha256":fingerprint(observed),"sealed_wire_sha256":sealed["wire"],
+                    "restored_order":inputs!=observed})
     pairs = bind_splits(source, repairs, inputs)
     fixed = reduce_layout_units(inputs)
     split_inputs = {item for pair in pairs for item in pair}
@@ -168,16 +253,60 @@ def live_candidates(source, folder, working, pages, accent, api, layout, replace
     title = next((line.source for line in replacements if line.role == "title"), None)
     logical = list(dict.fromkeys([line.source for line in replacements] + list(pairs.values())
                                 + [s for s in inputs if s not in ready and s not in split_inputs]))
-    write(folder / "translation-plan.json", {"title": title, "wire_units": len(inputs),
+    if layout is not None:
+        evidence = layout.evidence(logical, {int(n) - 1 for n in pages.split(",")})
+        if not evidence["errors"] and (sha(source), sha(working)) != (
+            layout.source_sha256, layout.staged_sha256
+        ):
+            evidence["errors"].append({"reason": "caption layout source or staged input changed during collection"})
+        scope["caption_layout"] = evidence
+    status = scope_safety(folder, scope, list(dict.fromkeys(inputs + logical)))
+    layout_plan = {"title": title, "wire_units": len(inputs),
           "natural_language_units": len(logical), "protected_wire_units": len(ready),
+          "scope_status": status,
           "source_sha256": sha(source), "selected_pages": pages,
           "joined": [{"wire": pair, "logical": text} for pair, text in pairs.items()],
-          "local_lines": [{**vars(line), "box": list(line.box)} for line in replacements]})
+          "local_lines": [{**vars(line), "box": list(line.box)} for line in replacements]}
+    write(folder/"translation-plan.json",layout_plan)
+    terms = None
+    if status=="SCOPE_SAFE" and (collect_plan or (recovery and recovery.get('document_term_schema'))):
+        terms = build_document_terms(logical,layout_plan["source_sha256"],MARKERS.pattern)
     if collect_plan:
+        if terms is not None:
+            write(folder/"document-terms.json",terms)
         write(folder/"collected-units.json", {"translate": logical, "retain": list(ready)})
         write(folder/"translation-usage.json", {"model_calls": 0, "input_tokens": 0, "output_tokens": 0})
         return None
-    policy = LitePolicy(PROJECT/"translation-instructions.txt", PROJECT/"cv-glossary.json")
+    if status != "SCOPE_SAFE":
+        raise RuntimeError("SCOPE_BLOCKED before translation or resume; see scope.json and collect.jsonl")
+    policy = translation_policy(terms,logical)
+    context = [{"role":"user","content":"Paper title for context: "+title}] if title else []
+    batches = list(make_batches(logical))
+    journal = rows = None
+    database = HERE/"cache"/"siwc.sqlite3"
+    if recovery:
+        from diagnostics import atomic_json, read_json
+        from recovery import Journal, WireOrderError, inventory, make_plan, save_root_plan
+
+        if recovery.get("expected_plan") and terms!=recovery.get("document_terms"):
+            raise WireOrderError("Recollected document terminology differs from the frozen plan")
+        plan = make_plan(logical,inputs,batches,context,scope,layout_plan,policy,recovery["cache_identity"])
+        if recovery.get("expected_plan") and plan["plan_id"]!=recovery["expected_plan"]:
+            if not recovery.get("wire_witness"):
+                raise WireOrderError("Source-bound recovery plan drifted without a trusted wire-order witness")
+            raise WireOrderError("Source-bound recovery plan or scope drifted after wire-order verification")
+        if subscription and subscription[1].plan_id!=recovery.get("expected_plan"):
+            raise WireOrderError("Document approval did not cover the regenerated recovery plan")
+        rows = inventory(database,plan,policy,checkpoints=recovery["checkpoints"])
+        if recovery.get("expected_plan"):
+            atomic_json(folder/"approved-plan.json",plan)
+        else:
+            if terms is not None:
+                atomic_json(folder/"document-terms.json",terms)
+                if read_json(folder/"document-terms.json",16*1024*1024)!=terms:
+                    raise WireOrderError("Document terminology did not survive durable readback")
+            save_root_plan(folder,recovery["task_identity"],plan,inputs,collection.occurrences,policy)
+        journal = Journal(folder,plan,rows,recovery["prior_usage"])
     if continuation:
         all_translations, reuse = resume_candidates(source, HERE/"work", continuation, logical, policy)
         usage = {"model_calls": 0, "input_tokens": 0, "output_tokens": 0,
@@ -185,6 +314,15 @@ def live_candidates(source, folder, working, pages, accent, api, layout, replace
         write(folder/"continuation.json", continuation)
         write(folder/"reviewed.json", all_translations)
         write(folder/"translation-usage.json", usage)
+    elif recovery and not recovery["online"]:
+        from recovery import ZERO
+
+        if len(rows["reviewed"])!=len(logical):
+            raise ValueError("Offline continuation needs every reviewed candidate")
+        all_translations = {source:rows["reviewed"][key] for source,key in zip(logical,plan["keys"],strict=True)}
+        usage = {**ZERO,"reused_reviewed":len(all_translations),"backend":recovery["cache_identity"]["backend"]}
+        write(folder/"reviewed.json",all_translations)
+        write(folder/"translation-usage.json",usage)
     else:
         from siwc_backend import SubscriptionBackend
 
@@ -192,26 +330,44 @@ def live_candidates(source, folder, working, pages, accent, api, layout, replace
             raise ValueError("Subscription translation requires approval for this document")
         sessions, approval = subscription
         approval.check(sessions, sha(source), folder.name)
-        budget(folder, "codex_translation", target=HERE)
+        budget(folder, "codex_translation", target=HERE, resource=resource)
+        if resource is LOW_MEMORY:
+            budget(folder, "layout_precheck", target=HERE, resource=resource)
         backend = SubscriptionBackend(sessions, approval, policy)
-        candidates = CodexCandidates(backend, policy, HERE/"cache"/"siwc.sqlite3", folder/"model-events.jsonl")
-        context = [{"role": "user", "content": "Paper title for context: " + title}] if title else []
+        if recovery and backend.cache_identity!=recovery["cache_identity"]:
+            raise ValueError("Authorized backend identity changed")
+        candidates = CodexCandidates(backend,policy,database,folder/"model-events.jsonl",journal=journal)
         all_translations, failures = {}, {}
         try:
-            for batch in make_batches(logical):
+            for number,batch in enumerate(batches,1):
+                if journal:
+                    journal.batch = number
+                    journal.checkpoint()
                 accepted, rejected = candidates.translate(batch, context)
                 all_translations.update(accepted)
                 failures.update(rejected)
                 write(folder/"reviewed.json", all_translations)
                 if failures:
                     write(folder/"rejected.json", failures)
+        except AdapterError as error:
+            detail = getattr(error,"diagnostic",{})
+            write_failure(folder,detail.get("error_category","candidate_validation"),
+                          getattr(error,"stage","worker"),batch=number,detail=detail)
+            raise
         finally:
             usage = {"input_tokens": 0, "output_tokens": 0, **candidates.counts,
                      "model_calls": backend.requests, "model_calls_without_usage": backend.requests_without_usage,
                      "backend": backend.cache_identity["backend"]}
+            if journal:
+                from recovery import totals
+
+                usage.update(totals(journal.entries))
             write(folder/"translation-usage.json", usage)
         if failures:
+            require_document_term_audit(folder,logical,all_translations,policy,failures)
+            write_failure(folder,"candidate_validation","reviewed")
             raise RuntimeError(f"{len(failures)} source units remain rejected; see rejected.json")
+    require_document_term_audit(folder,logical,all_translations,policy,{})
     ready.update((s, all_translations[s]) for s in inputs if s not in ready and s not in split_inputs)
     for (first, second), logical_source in pairs.items():
         left, right = all_translations[logical_source].split("{paperbridge_join}")
@@ -223,12 +379,14 @@ def live_candidates(source, folder, working, pages, accent, api, layout, replace
 
 
 def run(source, profile, folder, probe_pages=None, accent=None, live=False, repairs=(), continuation=None,
-        collect_plan=False, subscription=None, bound_regions=()):
+        collect_plan=False, subscription=None, bound_regions=(), resource=DEFAULT, *,recovery=None):
     import pymupdf
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
     stage_assets()
+    if resource is LOW_MEMORY:
+        budget(folder, "model_load", target=HERE, resource=resource)
     api = load_upstream()
     with pymupdf.open(source) as pdf:
         page_count = len(pdf)
@@ -253,8 +411,6 @@ def run(source, profile, folder, probe_pages=None, accent=None, live=False, repa
         if live:
             from live import prepare_lines
 
-            if uncertain:
-                raise ValueError("Ambiguous bibliography scope")
             live_input = folder/"live-input.pdf"
             front_matter = {}
             replacements = prepare_lines(source, working, live_input, plans, front_receipt=front_matter)
@@ -280,26 +436,47 @@ def run(source, profile, folder, probe_pages=None, accent=None, live=False, repa
         bibliography = ""
         pages = ",".join(str(n) for n in range(1, page_count+1) if n not in whole)
         accent = accent or "[ˆ]"
+        from caption_decorations import clear_caption_underlines
+        from caption_layout import CaptionLayout
+
+        working, scope["caption_decorations"] = clear_caption_underlines(
+            source, working, folder / "caption-input.pdf", plans)
+        if not live and scope["caption_decorations"]["errors"]:
+            write(folder / "scope.json", scope)
+            raise ValueError("Native caption decorations could not be safely removed")
+        layout = CaptionLayout(layout, source, working, plans, sha(source), sha(working))
+        write(folder / "scope.json", scope)
     all_translations = {}
     supplied = None
     if live:
+        if resource is LOW_MEMORY:
+            budget(folder, "planning", target=HERE, resource=resource)
         collected = live_candidates(source, folder, working, pages, accent, api,
-                                    layout, replacements, repairs, continuation, collect_plan, subscription)
+                                    layout, replacements, repairs, continuation, collect_plan, subscription, resource,
+                                    scope=scope,recovery=recovery)
         if collect_plan:
             return
         supplied, all_translations, usage = collected
-        budget(folder, 'layout', target=HERE)
+        if layout is not None:
+            if (sha(source), sha(working)) != (layout.source_sha256, layout.staged_sha256):
+                raise ValueError("Caption layout source or staged input changed after collection")
+            layout.reset()
+    if live or resource is LOW_MEMORY:
+        budget(folder, "layout", target=HERE, resource=resource)
     service = Service(folder / "endpoint.jsonl", bibliography, supplied=supplied)
     output = folder / "pdf"
     output.mkdir()
     try:
-        paths = with_service(service, working, output, pages, accent, api, layout)
+        paths = with_service(service, working, output, pages, accent, api, layout, resource.workers)
     finally:
         write(folder / "requests.json", service.snapshot())
     if service.snapshot().get("errors") or not service.snapshot().get("units"):
         raise RuntimeError("The loopback translator recorded failed or missing requests")
     if live and set(service.observed) != set(supplied):
         raise ValueError("Some reviewed input was not used in the final PDF pass")
+    if layout is not None:
+        caption_evidence = layout.evidence(service.observed, {int(n) - 1 for n in pages.split(",")})
+        verify_final_caption_layout(folder, caption_evidence, scope.get("caption_layout"))
     for path in paths:
         if path.resolve().parent != output.resolve() or not path.is_file():
             raise ValueError("Upstream output missing or outside task directory")
@@ -327,6 +504,7 @@ def run(source, profile, folder, probe_pages=None, accent=None, live=False, repa
         "source": str(source), "source_sha256": sha(source),
         "versions": {pkg: version(pkg) for pkg in ("BabelDOC", "pdf2zh-next", "PyMuPDF", "pypdf")},
         "page_scope": pages, "bibliography_bypass": whole,
+        "resource_mode": resource.name,
         "requests": service.snapshot(), "files": files, "real_model_calls": usage.get("model_calls", 0),
         "task_options": {"split_repairs": len(repairs), "reviewed_continuation": bool(continuation)},
         "transform": ("ChatGPT-plan translation and review" if subscription else
@@ -342,24 +520,50 @@ def main():
     parser.add_argument("--probe-pages")
     parser.add_argument("--accent-pattern")
     parser.add_argument("--live", action="store_true", help="use academic translation scope")
-    parser.add_argument("--siwc-model", help="use the selected ChatGPT registration and request document approval")
+    parser.add_argument("--siwc-model", nargs="?", const="",
+                        help="use ChatGPT plan usage, optionally with an explicit model")
+    parser.add_argument("--reasoning-effort", choices=("default", "low", "high"),
+                        help="use the service default or a qualified explicit setting")
     parser.add_argument("--repairs", type=Path, help="optional source-bound wire-split evidence")
     parser.add_argument("--protect-regions", type=Path, help="reviewed boundaries for current original-region refusals")
     parser.add_argument("--reviewed-continuation", type=Path,
                         help="finish an earlier rejected run with source-bound local review and no model calls")
+    parser.add_argument("--continue-from", help="derive a new SIWC recovery task from the last task in its chain")
+    parser.add_argument("--offline-only", action="store_true", help="refuse recovery unless all reviews are present")
     parser.add_argument("--collect-plan", action="store_true",
                         help="enumerate the live translation plan without calling a model or publishing a PDF")
+    parser.add_argument("--low-memory", action="store_true", help="opt into the experimental low-memory budgets")
     parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
+    with ExitStack() as stack:
+        return execute(args,parser,stack)
+
+
+def execute(args,parser,stack):
+    from diagnostics import atomic_json, read_json
+    from recovery import (Chain, LIMIT, WIRE_ORDER_SCHEMA, ZERO, WireOrderError, combined, exclusive,
+                          inventory, load_plan, loopback_only, recovery_document_terms, worker_status)
+
+    resource = LOW_MEMORY if args.low_memory else DEFAULT
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,50}", args.run_id):
         raise ValueError("Use a safe fresh run identity")
     folder = HERE / "work" / args.run_id
     source = args.source.resolve(strict=True)
     if args.live and (args.probe_pages or args.profile):
         parser.error("A live run uses all pages and automatic scope")
-    online = args.live and not (args.collect_plan or args.reviewed_continuation)
-    if online != bool(args.siwc_model):
+    online = args.live and not (args.collect_plan or args.reviewed_continuation or args.continue_from)
+    requested_effort = getattr(args,"reasoning_effort",None)
+    if requested_effort is not None and not online:
+        parser.error("--reasoning-effort is only allowed for a new subscription translation")
+    if requested_effort == "default":
+        requested_effort = None
+    if online != (args.siwc_model is not None):
         parser.error("Subscription translation requires --live and --siwc-model without an offline mode")
+    if args.continue_from and (not args.live or args.collect_plan or args.reviewed_continuation
+                              or args.protect_regions or args.repairs):
+        parser.error("A recovery must inherit the verified prior scope and resource mode")
+    if args.offline_only and not args.continue_from:
+        parser.error("--offline-only requires --continue-from")
     if args.collect_plan and (not args.live or args.reviewed_continuation):
         parser.error("Plan collection requires --live without a reviewed continuation")
     if args.protect_regions and not args.live:
@@ -378,39 +582,154 @@ def main():
             parser.error("Continuation must identify the current live source")
     profile = json.loads(args.profile.read_text(encoding="utf-8")) if args.profile else None
     approval, subscription = None, None
+    chain = index = config = recovery = disclosure = task_identity = None
+    checkpoints = []
+    prior_usage = ZERO
+    if args.worker and (online or args.continue_from):
+        identity = read_json(folder/"chain.json",LIMIT)
+        chain = Chain(HERE/"work",identity["root_run_id"])
+        stack.enter_context(exclusive(folder/".worker.lock",create=False))
+        task_identity = chain.worker_identity(folder)
+        config = task_identity["config"]
+        index = chain.verify(active=folder.resolve()) if args.continue_from else read_json(chain.index,LIMIT)
+        ancestors = [node["run_id"] for node in index["nodes"][:-1]]
+        prior_usage = combined(HERE/"work",ancestors)
+        for name in ancestors:
+            checkpoint = HERE/"work"/name/"checkpoint.json"
+            if checkpoint.is_file():
+                checkpoints.append(read_json(checkpoint,LIMIT))
+        online = config["online"]
+    elif args.continue_from:
+        chain = Chain.locate(HERE/"work",args.continue_from)
+        index = stack.enter_context(chain.locked())
+        parent = chain.head(index,args.continue_from)
+        config = dict(parent["identity"]["config"])
+        if sha(source)!=config["cache_identity"]["source_sha256"]:
+            raise ValueError("Recovery original SHA-256 changed")
+        policy = translation_policy(*recovery_document_terms(chain,index,config))
+        plan = load_plan(chain.plan_folder(index),policy,config["cache_identity"])
+        config["expected_plan"] = plan["plan_id"]
+        for node in index["nodes"]:
+            checkpoint = HERE/"work"/node["run_id"]/"checkpoint.json"
+            if checkpoint.is_file():
+                checkpoints.append(read_json(checkpoint,LIMIT))
+        rows = inventory(HERE/"cache"/"siwc.sqlite3",plan,policy,checkpoints=checkpoints)
+        pending = set(plan["keys"])-rows["reviewed"].keys()
+        if pending & rows["rejected"].keys():
+            raise ValueError("A persisted terminal candidate rejection needs source-bound review")
+        online = bool(pending)
+        if online and args.offline_only:
+            raise ValueError("Offline continuation needs every reviewed candidate")
+        chain.wire_order(index,plan,online=online)
+        config["online"] = online
+        prior_usage = chain.previous(index)
+        uncertain = set()
+        for node in index["nodes"]:
+            attempts = HERE/"work"/node["run_id"]/"attempts.json"
+            if attempts.is_file():
+                for row in read_json(attempts,LIMIT)["entries"]:
+                    if row["state"] in ("in_flight","provider_failed"):
+                        uncertain.update(pending.intersection(row["keys"]))
+        identity = config["cache_identity"]
+        disclosure = {"registration":identity["registration"],"binding":identity["grant"],
+                      "plan_id":plan["plan_id"],"reviewed":len(rows["reviewed"]),
+                      "draft_pending":len(pending & rows["drafts"].keys()),"missing":len(pending),
+                      "uncertain_units":len(uncertain),"usage":prior_usage}
+    elif online:
+        chain = Chain(HERE/"work",args.run_id)
+        stack.enter_context(chain.locked(create=True))
+    if config:
+        if sha(source)!=config["cache_identity"]["source_sha256"]:
+            raise ValueError("Recovery original SHA-256 changed")
+        resource = LOW_MEMORY if config["resource_mode"]==LOW_MEMORY.name else DEFAULT
+        repairs, bound_regions = config["repairs"],config["bound_regions"]
+        recovery = {**config,"checkpoints":checkpoints,"prior_usage":prior_usage,"task_identity":task_identity}
+        if args.worker and args.continue_from:
+            terms, logical = recovery_document_terms(chain,index,config)
+            sealed = load_plan(chain.plan_folder(index),translation_policy(terms,logical),config["cache_identity"])
+            if sealed["plan_id"]!=config.get("expected_plan"):
+                raise WireOrderError("Recovery plan no longer agrees with preflight")
+            recovery.update(wire_plan=sealed,wire_witness=chain.wire_order(index,sealed,online=online),
+                            document_terms=terms)
+    if args.worker and os.environ.get(MODE_ENV) != resource.name:
+        parser.error("Worker resource mode disagrees with its supervisor")
+    if not args.worker and folder.exists():
+        raise ValueError("Use a new task identity")
     if online:
         from siwc import Sessions
-        from siwc_backend import APPROVAL_ENV, decode_approval, encode_approval, request_approval
+        from siwc_backend import APPROVAL_ENV, decode_approval, encode_approval, production_effort, request_approval
 
         sessions = Sessions()
+        identity = config["cache_identity"] if config else None
+        model = identity["model"] if identity else args.siwc_model
+        effort = identity.get("reasoning_effort") if identity else requested_effort
         if args.worker:
             approval = decode_approval(os.environ.pop(APPROVAL_ENV, ""))
             approval.check(sessions, sha(source), args.run_id)
-            if approval.model != args.siwc_model:
-                parser.error("The requested model differs from the approved model")
-            snapshot_dir = folder / "approved-source"
-            snapshot_dir.mkdir()
-            snapshot = snapshot_dir / source.name
-            shutil.copyfile(source, snapshot)
-            if sha(snapshot) != approval.source_sha256:
-                raise ValueError("The PDF changed after authorization")
-            source = snapshot
+            if (approval.model != model or approval.reasoning_effort != effort
+                    or approval.cache_identity() != identity or approval.plan_id != config.get("expected_plan")
+                    or (not args.continue_from and (requested_effort != effort
+                                                    or args.siwc_model not in ("", model)))):
+                parser.error("The worker request configuration differs from the approved configuration")
             subscription = (sessions, approval)
         else:
-            approval = request_approval(sessions, args.siwc_model, sha(source), args.run_id, str(source))
+            if model:
+                production_effort(model,effort)
+            if disclosure and effort is not None:
+                disclosure["reasoning_effort"] = effort
+            approval = request_approval(sessions,model,sha(source),args.run_id,str(source),
+                                        recovery=disclosure,setup=not bool(args.continue_from),
+                                        reasoning_effort=effort)
+            if config is None:
+                config = {"cache_identity":approval.cache_identity(),
+                          "source_path":str(source),"resource_mode":resource.name,
+                          "repairs":repairs,"bound_regions":bound_regions,"online":True,
+                          "wire_order_schema":WIRE_ORDER_SCHEMA,"document_term_schema":DOCUMENT_TERM_SCHEMA}
+    if args.worker and recovery:
+        snapshot_dir = folder/"approved-source"
+        snapshot_dir.mkdir()
+        snapshot = snapshot_dir/source.name
+        shutil.copyfile(source,snapshot)
+        if sha(snapshot)!=recovery["cache_identity"]["source_sha256"]:
+            raise ValueError("The PDF changed after authorization")
+        source = snapshot
+        if not online:
+            stack.enter_context(loopback_only())
     if args.worker:
         import multiprocessing
         multiprocessing.set_executable(str(Path(sys.executable).with_name("pythonw.exe")))
-        run(source, profile, folder, args.probe_pages, args.accent_pattern, args.live, repairs, continuation,
-            args.collect_plan, subscription, bound_regions)
+        try:
+            run(source, profile, folder, args.probe_pages, args.accent_pattern, args.live, repairs, continuation,
+                args.collect_plan, subscription, bound_regions, resource,recovery=recovery)
+        except (Exception,KeyboardInterrupt) as error:
+            if args.live and not (folder/"error-summary.json").is_file():
+                detail = getattr(error,"diagnostic",{})
+                category = detail.get("error_category","unknown")
+                stage = "layout" if (folder/"validated-wire.json").is_file() else "worker"
+                if isinstance(error,WireOrderError):
+                    category, stage = "recovery_plan", "planning"
+                    print(f"BLOCKED: {error}",file=sys.stderr)
+                elif isinstance(error,KeyboardInterrupt):
+                    category = "cancelled"
+                elif isinstance(error,RuntimeError) and str(error).startswith("RESOURCE_BLOCKED"):
+                    category = "resource_gate"
+                write_failure(folder,category,stage,detail=detail)
+            if args.live:
+                raise SystemExit("BLOCKED: see structured task diagnostics") from None
+            raise
         return 0
     folder.mkdir(parents=True, exist_ok=False)
+    if chain:
+        index = chain.begin(folder,config,index)
+    if disclosure:
+        atomic_json(folder/"recovery-preflight.json",{"schema":1,"plan_id":disclosure["plan_id"],
+                    "reviewed":disclosure["reviewed"],"drafts":disclosure["reviewed"]+disclosure["draft_pending"],
+                    "missing":disclosure["missing"],"unresolved_dispatched_units":disclosure["uncertain_units"]})
     # Set the child home before any upstream package is imported.
     os.environ.update(child_environment())
     for key in ("OPENAI_API_KEY", "CODEX_API_KEY", "OPENAI_BASE_URL"):
         os.environ.pop(key, None)
-    os.environ.update(NO_PROXY="localhost,127.0.0.1", LOKY_MAX_CPU_COUNT="2",
-                      RAYON_NUM_THREADS="2", OMP_NUM_THREADS="2")
+    os.environ["NO_PROXY"] = "localhost,127.0.0.1"
     local_packages = HERE / ".venv/Lib/site-packages"
     os.environ["PYTHONPATH"] = str(local_packages) + os.pathsep + str(PROJECT)
     command = [sys._base_executable, "-X", "utf8", "-B", "-u", str(Path(__file__).resolve()),
@@ -418,16 +737,21 @@ def main():
     if approval:
         os.environ[APPROVAL_ENV] = encode_approval(approval)
     try:
-        return 0 if supervise(folder, command, target=HERE, deadline=3600 if args.live else 900) else 2
+        ok = supervise(folder,command,target=HERE,deadline=3600 if args.live else 900,resource=resource)
+        if chain:
+            worker_status(folder,"layout_ready" if ok else "interrupted",previous=prior_usage)
+            chain.finish(index,folder)
+        return 0 if ok else 2
     finally:
         if approval:
             os.environ.pop(APPROVAL_ENV, None)
 
 
 if __name__ == "__main__":
+    from recovery import WireOrderError
     from siwc import SIWCError
 
     try:
         raise SystemExit(main())
-    except SIWCError as error:
+    except (SIWCError,WireOrderError) as error:
         raise SystemExit(f"BLOCKED: {error}") from None

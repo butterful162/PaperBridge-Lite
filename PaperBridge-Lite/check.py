@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -12,15 +13,20 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from run import sha, write
-from setup_local import native_executable
+from native_regions import occurrences
+from paperbridge.daily.resources import DEFAULT, MODE_ENV
+from paperbridge.link_restoration import skip_counts, verify_restored
+from preserve import delta, matches_glyphs
+from setup_local import discover_poppler
 from service import normalized, validate
 
 
 CJK = re.compile(r"[\u3400-\u9fff]")
 
 
-def pix(page, box, offset=0):
-    result = page.get_pixmap(matrix=pdf.Matrix(2,0,0,2,-2*offset,0), clip=box, alpha=False, annots=False)
+def pix(page, box, offset=0, *, scale=2):
+    result = page.get_pixmap(matrix=pdf.Matrix(scale,0,0,scale,-scale*offset,0),
+                             clip=box, alpha=False, annots=False)
     return np.frombuffer(result.samples, np.uint8).reshape(result.height, result.width, 3)
 
 
@@ -30,6 +36,38 @@ def compare(a, b):
     delta = np.max(np.abs(a.astype(np.int16)-b), axis=-1)
     return {"shape_equal": True, "pixels": int(delta.size),
             "changed": int(np.count_nonzero(delta)), "delta_gt_16": int((delta > 16).sum())}
+
+
+def read_caption_boundaries(original, mono, dual, plan):
+    """Reopen the final formats and check every precision-isolated native region."""
+    proof = []
+    for entry in plan.get("region_protection", {}).get("regions", ()):
+        if not entry.get("caption_boundary"):
+            continue
+        n = entry["page"]
+        source = original[n-1]
+        box = pdf.Rect(entry["rect"])
+        reference = occurrences(source, box, normalize_fonts=True)
+        source_text = normalized(source.get_text(clip=box))
+        result = {"page": n, "role": entry["role"], "rect": list(box)}
+        for name, page, offset in (("mono", mono[n-1], 0), ("dual", dual[n-1], source.rect.width)):
+            region = box + pdf.Rect(offset, 0, offset, 0)
+            # Shift the rendering origin with a view of the actual right half.
+            # A device-space offset can change antialiasing after Form nesting.
+            with pdf.open() as view:
+                view.insert_pdf(page.parent, from_page=page.number, to_page=page.number,
+                                links=False, annots=False)
+                viewport = view[0]
+                if offset:
+                    viewport.set_cropbox(pdf.Rect(offset, 0, offset+source.rect.width, source.rect.height))
+                pixels = [delta(pix(source, box, scale=scale), pix(viewport, box, scale=scale))
+                          for scale in (1, 2, 3)]
+            if (max(pixels) > 2 or normalized(page.get_text(clip=region)) != source_text
+                    or not matches_glyphs(reference, occurrences(page, box, dx=offset, normalize_fonts=True))):
+                raise ValueError(f"Page {n} {entry['role']} changed after caption-boundary restoration ({name})")
+            result[name] = {"maximum_delta_1_2_3": pixels, "glyph_count": len(reference)}
+        proof.append(result)
+    return proof
 
 
 def scopes(original, mono, dual, whole):
@@ -56,9 +94,9 @@ def scopes(original, mono, dual, whole):
     return rows
 
 
-def poppler(path, index, dpi, scratch):
+def poppler(executable, path, index, dpi, scratch):
     prefix = scratch / "raster"
-    subprocess.run([native_executable("pdftoppm", "PAPERBRIDGE_POPPLER"), "-f", str(index), "-l", str(index), "-r", str(dpi),
+    subprocess.run([str(executable), "-f", str(index), "-l", str(index), "-r", str(dpi),
                     "-singlefile", "-png", str(path), str(prefix)],
                    check=True, capture_output=True, timeout=25,
                    creationflags=subprocess.CREATE_NO_WINDOW)
@@ -67,6 +105,7 @@ def poppler(path, index, dpi, scratch):
 
 
 def sheets(folder, original, mono, dual, *, live=False):
+    executable = discover_poppler().path
     caption = "Chinese translation" if live else "TEST_ONLY Chinese"
     with pdf.open(original) as source:
         page_count = len(source)
@@ -78,8 +117,8 @@ def sheets(folder, original, mono, dual, *, live=False):
             sheet = Image.new("RGB", (1500, 1720), "#e9edef")
             draw = ImageDraw.Draw(sheet)
             for i, number in enumerate(range(start, end+1)):
-                poppler(mono, number, 72, temporary)
-                image = poppler(dual, number, 72, temporary)
+                poppler(executable, mono, number, 72, temporary)
+                image = poppler(executable, dual, number, 72, temporary)
                 image.thumbnail((480, 314))
                 x, y = (i % 3)*500+8, (i // 3)*342+18
                 draw.text((x, y-14), f"{title} {number} | English / {caption}", fill="black")
@@ -90,9 +129,13 @@ def sheets(folder, original, mono, dual, *, live=False):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder",type=Path)
+    parser.add_argument("--review-checks", type=Path, help=argparse.SUPPRESS)
     args=parser.parse_args()
     folder=args.folder.resolve()
     data=json.loads((folder/"result.json").read_text(encoding="utf-8"))
+    mode = os.environ.get(MODE_ENV, DEFAULT.name)
+    if data.get("resource_mode", DEFAULT.name) != mode:
+        raise ValueError("Readback resource mode disagrees with the layout")
     plan=json.loads((folder/"scope.json").read_text(encoding="utf-8")) if (folder/"scope.json").is_file() else {}
     live=data["status"]=="REAL_LAYOUT_PRODUCED"
     source=Path(data["source"])
@@ -101,9 +144,21 @@ def main():
     if source_hash!=data["source_sha256"] or any(sha(p)!=data["files"][k]["sha256"]
                                                for k,p in paths.items()):
         raise ValueError("PDF file identity changed")
-    checks={"front_matter":plan.get("front_matter")}
+    checks={"front_matter":plan.get("front_matter"), "resource_mode": mode}
+    regions = {int(n):[tuple(item["rect"]) for item in entries]
+               for n,entries in plan.get("regions",{}).items()}
+    bibliography = {int(n):[tuple(item["rect"]) for item in entries if item["role"]=="bibliography"]
+                    for n,entries in plan.get("regions",{}).items()}
+    checks["links"] = {}
+    for name,sides in (("zh",("mono",)), ("en-zh",("left","right"))):
+        proof = verify_restored(source,paths[name],regions,data["bibliography_bypass"],sides,bibliography)
+        checks["links"][name] = {
+            "verified":len(proof["matches"]),
+            "skips":{side:skip_counts(proof["skipped"],side) for side in sides},
+        }
     with pdf.open(source) as original,pdf.open(paths["zh"]) as zh,pdf.open(paths["en-zh"]) as dual:
         checks["pages"]=scopes(original,zh,dual,data["bibliography_bypass"])
+        checks["caption_boundaries"] = read_caption_boundaries(original, zh, dual, plan)
         checks["actual_protected_regions"]=[]
         for key,items in plan.get("regions",{}).items():
             n=int(key)
@@ -143,6 +198,9 @@ def main():
     checks["wire_checks"]=dict(counts)
     sheets(folder,source,paths["zh"],paths["en-zh"],live=live)
     write(folder/"pdf-checks.json",checks)
+    if args.review_checks is not None:
+        with args.review_checks.open("x", encoding="utf-8") as stream:
+            json.dump(checks, stream, ensure_ascii=False)
 
 
 if __name__=="__main__":

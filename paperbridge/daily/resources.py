@@ -1,6 +1,7 @@
 """Windows job-scoped memory accounting and fail-closed supervision."""
 import ctypes
 from ctypes import wintypes
+from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
@@ -15,6 +16,7 @@ GIB = 1024 ** 3
 FLOOR = 2 * GIB
 LIMIT = 8 * GIB
 INTERVAL = 0.15
+MODE_ENV = 'PAPERBRIDGE_SUPERVISED_RESOURCE_MODE'
 
 # First-pass envelopes include the 2 GiB live reserve. The 6.023 GiB
 # strict preflight and 3.952/3.057 GiB compact control are partial observations.
@@ -30,6 +32,45 @@ BUDGETS = {
     'zh_final_readback': (10.5, 10), 'bilingual_final_readback': (10.5, 10),
     'publish': (8.5, 7.5), 'actual_file_receipt': (8.5, 7.5),
 }
+
+
+@dataclass(frozen=True)
+class ResourceMode:
+    name: str
+    budgets_gib: dict
+    physical_floor: int
+    peak_limit: int
+    workers: int
+
+    @property
+    def floors(self):
+        return {'physical': self.physical_floor, 'caller_commit': FLOOR, 'system_commit': FLOOR}
+
+    def evidence(self):
+        return {
+            'resource_mode': self.name,
+            'stage_budgets_gib': {
+                phase: {'system_commit': commit, 'caller_commit': commit, 'physical': physical}
+                for phase, (commit, physical) in self.budgets_gib.items()
+            },
+            'runtime_floor_bytes': self.floors,
+            'tree_limits_bytes': dict.fromkeys(('PrivateUsage', 'WorkingSet'), self.peak_limit),
+            'startup_disk_bytes': dict.fromkeys(('task_disk', 'output_disk'), 8 * GIB),
+            'pool_max_workers': self.workers,
+        }
+
+
+DEFAULT = ResourceMode('default', BUDGETS, FLOOR, LIMIT, 2)
+LOW_MEMORY = ResourceMode('low-memory', {
+    'startup': (4, 3),
+    'model_load': (3.75, 2.75),
+    'planning': (2.75, 1.75),
+    'codex_translation': (2.5, 1.5),
+    'layout_precheck': (3, 2),
+    'layout': (3, 2),
+    'actual_file_receipt': (3, 2),
+}, GIB, 3 * GIB, 1)
+RESOURCE_MODES = {mode.name: mode for mode in (DEFAULT, LOW_MEMORY)}
 
 
 class Memory(ctypes.Structure):
@@ -82,8 +123,8 @@ def append(stream, value):
     stream.flush()
 
 
-def budget(folder, phase, *, target=None):
-    commit, physical = BUDGETS[phase]
+def budget(folder, phase, *, target=None, resource=DEFAULT, record=True):
+    commit, physical = resource.budgets_gib[phase]
     reserve = available()
     required = {'system_commit': int(commit * GIB), 'caller_commit': int(commit * GIB),
                 'physical': int(physical * GIB)}
@@ -92,11 +133,14 @@ def budget(folder, phase, *, target=None):
         reserve.update(task_disk=shutil.disk_usage(folder).free, output_disk=shutil.disk_usage(target).free)
         required.update(task_disk=8 * GIB, output_disk=8 * GIB)
     passed = all(reserve[name] >= size for name, size in required.items())
-    with (folder / 'stages.jsonl').open('a', encoding='utf-8') as stream:
-        append(stream, {'stage': phase, 'utc_ns': time.time_ns(), 'available_bytes': reserve,
-                        'required_bytes': required, 'passed': passed})
+    if record:
+        with (folder / 'stages.jsonl').open('a', encoding='utf-8') as stream:
+            append(stream, {'stage': phase, 'resource_mode': resource.name,
+                            'utc_ns': time.time_ns(), 'available_bytes': reserve,
+                            'required_bytes': required, 'passed': passed})
     if not passed:
-        raise RuntimeError(f'RESOURCE_BLOCKED at {phase}; see stages.jsonl')
+        hint = 'see stages.jsonl' if record else 'run the local doctor to inspect available resources'
+        raise RuntimeError(f'RESOURCE_BLOCKED at {phase}; {hint}')
 
 
 def process_memory(handle):
@@ -108,13 +152,10 @@ def process_memory(handle):
             'OS_PeakWorkingSet': info.peak_ws, 'OS_PeakPagefileUsage': info.peak_pagefile}
 
 
-def supervise(folder, command, *, target, deadline=7200, start_stage='startup'):
+def supervise(folder, command, *, target, deadline=7200, start_stage='startup', resource=DEFAULT):
     """Track the owned root, all Job members and this monitor in each batch."""
     start = time.monotonic()
-    budget(folder, start_stage, target=target)
-    temp = folder / 'temp'
-    temp.mkdir()
-    job, root = OwnedJob(), None
+    job, root = None, None
     handles, peaks = {}, {}
     maximum = {'PrivateUsage': 0, 'WorkingSet': 0}
     minimum = {}
@@ -128,8 +169,15 @@ def supervise(folder, command, *, target, deadline=7200, start_stage='startup'):
         return memory
 
     try:
+        budget(folder, start_stage, target=target, resource=resource)
+        temp = folder / 'temp'
+        temp.mkdir()
+        job = OwnedJob()
         with (folder / 'run.log').open('xb') as log, (folder / 'samples.jsonl').open('x', encoding='utf-8') as samples:
             environment = dict(os.environ, PYTHONIOENCODING='utf-8', TEMP=str(temp), TMP=str(temp))
+            environment[MODE_ENV] = resource.name
+            for variable in ('LOKY_MAX_CPU_COUNT', 'RAYON_NUM_THREADS', 'OMP_NUM_THREADS'):
+                environment[variable] = str(resource.workers)
             root = subprocess.Popen(command, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
                                     creationflags=subprocess.DETACHED_PROCESS | 4, env=environment)
             job.assign_and_resume(root)
@@ -175,8 +223,10 @@ def supervise(folder, command, *, target, deadline=7200, start_stage='startup'):
                 count += 1
                 append(samples, {'utc_ns': observed_at, 'sample_end_ns': time.time_ns(), 'available_bytes': reserve,
                                  'tree_bytes': totals, 'supervisor': own, 'processes': members, 'exited_during_sample': missed})
-                if min(reserve.values()) < FLOOR or max(totals.values()) > LIMIT:
-                    raise RuntimeError('Daily process tree crossed the 8 GiB limit or the system crossed the 2 GiB reserve')
+                crossed = [name for name, floor in resource.floors.items() if reserve[name] < floor]
+                crossed.extend(name for name, value in totals.items() if value > resource.peak_limit)
+                if crossed:
+                    raise RuntimeError(f'RESOURCE_BLOCKED during {resource.name} supervision: {", ".join(crossed)}')
                 try:
                     root.wait(timeout=INTERVAL)
                 except subprocess.TimeoutExpired:
@@ -186,7 +236,7 @@ def supervise(folder, command, *, target, deadline=7200, start_stage='startup'):
                 raise RuntimeError(f'Child processes remained after root exit: {leftover}')
     except BaseException as exc:
         error = f'{type(exc).__name__}: {exc}'
-        if job.assigned:
+        if job is not None and job.assigned:
             job.terminate(125)
         elif root is not None and root.poll() is None:
             root.kill()
@@ -199,14 +249,16 @@ def supervise(folder, command, *, target, deadline=7200, start_stage='startup'):
             for handle, key in handles.values():
                 measure(key, handle)
                 kernel.CloseHandle(handle)
-            remaining = job.ids() if job.assigned else []
+            remaining = job.ids() if job is not None and job.assigned else []
         finally:
-            job.close()
+            if job is not None:
+                job.close()
         receipt = {'seconds': time.monotonic() - start, 'error': error, 'samples': count,
                    'exit_code': root.returncode if root else None, 'sample_target_seconds': INTERVAL,
                    'sampled_tree_peak_bytes': maximum, 'minimum_available_bytes': minimum,
                    'members_after_root_exit': leftover, 'remaining_at_job_close': remaining,
-                   'observed_member_exit_races': races, 'observed_process_peaks_bytes': peaks}
+                   'observed_member_exit_races': races, 'observed_process_peaks_bytes': peaks,
+                   **resource.evidence()}
         save(folder / 'run-receipt.json', receipt)
     print(f'Run evidence: {folder}', flush=True)
-    return error is None and root.returncode == 0 and remaining == []
+    return error is None and root is not None and root.returncode == 0 and remaining == []

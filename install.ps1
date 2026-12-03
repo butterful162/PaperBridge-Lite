@@ -18,13 +18,13 @@ if (-not $PythonExe) {
     if ($LASTEXITCODE -ne 0 -or -not $PythonExe) { throw 'Install CPython 3.12 x64 or pass -PythonExe.' }
 }
 $PythonExe = (Resolve-Path -LiteralPath $PythonExe).Path
-Invoke-Checked $PythonExe @('-I','-c','import sys, struct, platform; sys.exit(0 if sys.platform == "win32" and sys.version_info[:2] == (3, 12) and struct.calcsize("P") == 8 and platform.machine().upper() in ("AMD64", "X86_64") else 2)')
+Invoke-Checked $PythonExe @('-I','-c',"import sys, struct, platform; sys.exit(0 if sys.platform == 'win32' and sys.version_info[:2] == (3, 12) and struct.calcsize('P') == 8 and platform.machine().upper() in ('AMD64', 'X86_64') else 2)")
 $venv = Join-Path $lite '.venv'
 $python = Join-Path $venv 'Scripts/python.exe'
 if (-not (Test-Path -LiteralPath $python -PathType Leaf)) {
     Invoke-Checked $PythonExe @('-I','-m','venv',$venv)
 }
-Invoke-Checked $python @('-I','-c','import pathlib,sys; assert sys.prefix != sys.base_prefix and "include-system-site-packages = false" in (pathlib.Path(sys.prefix) / "pyvenv.cfg").read_text(encoding="utf-8").lower()')
+Invoke-Checked $python @('-I','-c',"import pathlib,sys; assert sys.prefix != sys.base_prefix and 'include-system-site-packages = false' in (pathlib.Path(sys.prefix) / 'pyvenv.cfg').read_text(encoding='utf-8').lower()")
 $lock = Join-Path $lite 'requirements-win-x64.lock'
 $packages = @('-I','-m','pip','--isolated','install','--no-cache-dir','--require-hashes','--only-binary=:all:','-r',$lock)
 if ($Wheelhouse) {
@@ -43,7 +43,7 @@ if ($PopplerExe) {
     }
     $tool = Get-Item -LiteralPath $PopplerExe
     if ($tool.PSIsContainer -or $tool.Extension -ne '.exe') { throw 'Provide a native Poppler .exe path.' }
-    $tools['pdftoppm'] = $tool.FullName
+    $tools['pdftoppm_explicit'] = $tool.FullName
     $tools | ConvertTo-Json | Set-Content -LiteralPath $config -Encoding utf8
 }
 $setup = @('-X','utf8','-B',(Join-Path $lite 'setup_local.py'))

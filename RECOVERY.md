@@ -71,3 +71,9 @@ Add the same `--protect-regions` argument to `resume` if the task uses a reviewe
 The CLI exposes plan, guarded translation, reviewed continuation and final-file readback. A human or Agent establishes L1, L2 or L3 from the files. When a local drawing is displaced, compare the original and both outputs, preserve the parent files and verify a narrowly scoped native correction in each format. Recompute output identities and repeat independent readback and visual review. This release has no generic PDF drawing repair command. L2 needs separate authorization and a complete Chinese note for the retained passage. If essential content cannot be safely preserved, stop delivery and retain the evidence.
 
 局部排版修复需要 Agent 或人工核对原件，并针对实际 PDF 处理。保留原候选和执行回执，分别验证两种输出，更新修订件身份并重新回读和渲染。通用入口没有自动移动公式或替换局部绘制的命令。
+
+## Continuation and review handoff
+
+The production entry `continue PARENT_RUN_ID` checks the sealed plan and its original ordered witness, then uses the same model and effort. A pending remote request needs a new user SEND. Use `--offline-only` when all reviews are available. The entry completes independent readback and emits `REVIEW_TARGETS`, and accepts `--output-dir` for subsequent reviewed export. Keep the original environment for private historical experiment chains that predate the production witness. An unproven order change is blocked.
+
+Targeted fixes may see only the selected source unit with its feedback. Review sentence continuations around page/column breaks, crops, formulas and figures. Episode-specific fixes require source evidence.

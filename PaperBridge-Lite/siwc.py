@@ -7,7 +7,7 @@ from contextlib import contextmanager
 import ctypes
 from ctypes import wintypes
 import hashlib
-from http.client import HTTPException
+from http.client import HTTPException, HTTPSConnection
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 import os
@@ -16,15 +16,16 @@ import re
 import secrets
 import tempfile
 import time
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlencode, urlsplit
-from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+from urllib.request import HTTPRedirectHandler, HTTPSHandler, ProxyHandler, Request, build_opener
 import uuid
 import webbrowser
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
+from diagnostics import classify, provider_fields, recommendation
 
 
 AUTH = "https://auth.openai.com"
@@ -41,7 +42,7 @@ TERMINAL_REFRESH = {
     "refresh_token_invalidated", "refresh_token_reused",
 }
 PROVIDER_ERRORS = TERMINAL_REFRESH | {
-    "invalid_client", "invalid_token", "subscription_sharing_user_not_eligible",
+    "invalid_client", "unknown_registration", "invalid_token", "subscription_sharing_user_not_eligible",
     "subscription_sharing_usage_limit_exceeded", "subscription_sharing_usage_unavailable",
     "subscription_sharing_unsupported_capability", "subscription_sharing_route_not_supported",
     "subscription_sharing_invalid_user", "subscription_sharing_user_unavailable",
@@ -52,15 +53,25 @@ MAX_JSON = 1024 * 1024
 
 
 class SIWCError(RuntimeError):
-    def __init__(self, code, status=None):
+    def __init__(self, code, status=None, *, category="unknown", detail=None):
         self.code, self.status = code, status
+        category = classify(code,status,category)
+        self.diagnostic = {"error_category":category,"suggestion":recommendation(category),**(detail or {})}
         hint = {
             "subscription_sharing_usage_limit_exceeded": f" Check ChatGPT usage at {USAGE_URL}.",
-            "sign_in_required": " Sign in to the selected account.",
-            "plan_permission_required": " Check the grants for the selected ChatGPT account.",
+            "sign_in_required": " Use sign-in or select a saved registration with account-select PROFILE.",
+            "plan_permission_required": " The verified registration has no ChatGPT plan permission. Use sign-in --profile PROFILE --enable-plan if you want to grant it.",
+            "unknown_registration": " Check accounts. For an existing registration, use sign-in --profile PROFILE. Add a registration only if you intend to create one.",
+            "registration_identity_mismatch": " The local registration identity is inconsistent. Select a verified registration or explicitly add one.",
+            "invalid_client": " The service rejected the registered client. Check the connection in ChatGPT Settings.",
+            "model_not_available_for_account": " Run models and explicitly select an eligible model with --model MODEL.",
             "siwc_preview_unavailable": " Check eligibility and try again later.",
             "vault_busy": " Another Beta command is using the credential store.",
         }.get(code, "")
+        if code in TERMINAL_REFRESH:
+            hint = " The renewable session is unusable. Run sign-in --profile PROFILE for the saved registration."
+        if category in {"network","connection_timeout","opening_timeout","read_timeout"}:
+            hint = " Connection could not be verified. Try again when the connection is available."
         super().__init__(f"Sign in with ChatGPT: {code}{f' (HTTP {status})' if status else ''}.{hint}")
 
 
@@ -76,15 +87,15 @@ def strict_json(value):
     return json.loads(value, object_pairs_hook=unique)
 
 
-def provider_error(body, status=None):
-    error = body.get("error") if isinstance(body, dict) else None
-    code = error.get("code") if isinstance(error, dict) else error
-    if code is None and isinstance(body, dict):
-        code = body.get("code")
-    if not isinstance(code, str) or code not in PROVIDER_ERRORS:
-        code = {401: "authorization_rejected", 403: "permission_denied", 429: "rate_limited",
-                503: "siwc_preview_unavailable"}.get(status, "provider_request_failed")
-    return SIWCError(code, status)
+def provider_error(body, status=None, **fields):
+    detail = provider_fields(body,status=status,**fields)
+    code = detail.get("provider_error_code")
+    # Keep compatibility codes for session consumers. The distinct provider
+    # value survives even when there is no local policy for it.
+    if code not in PROVIDER_ERRORS:
+        code = {401:"authorization_rejected",403:"permission_denied",429:"rate_limited",
+                503:"siwc_preview_unavailable"}.get(status,"provider_request_failed")
+    return SIWCError(code,status,detail=detail)
 
 
 class NoRedirects(HTTPRedirectHandler):
@@ -92,9 +103,26 @@ class NoRedirects(HTTPRedirectHandler):
         return None
 
 
+class ConnectTimeout(TimeoutError):
+    pass
+
+
+class BoundedHTTPSConnection(HTTPSConnection):
+    def connect(self):
+        try:
+            return super().connect()
+        except TimeoutError:
+            raise ConnectTimeout from None
+
+
+class PhaseAwareHTTPS(HTTPSHandler):
+    def https_open(self, request):
+        return self.do_open(BoundedHTTPSConnection,request,context=self._context)
+
+
 class OfficialHTTP:
     def __init__(self):
-        self.opener = build_opener(ProxyHandler({}), NoRedirects())
+        self.opener = build_opener(ProxyHandler({}), NoRedirects(), PhaseAwareHTTPS())
 
     @contextmanager
     def open(self, url, *, form=None, body=None, token=None, timeout=25):
@@ -110,21 +138,37 @@ class OfficialHTTP:
             headers["Content-Type"] = "application/json"
         if token is not None:
             headers["Authorization"] = f"Bearer {token}"
+        sensitive = (token, *(v for k,v in (form or {}).items()
+                              if k in {"refresh_token","code","code_verifier","token","client_secret"}))
+        received = False
         try:
             with self.opener.open(Request(url, data, headers), timeout=timeout) as result:
+                received = True
                 if result.status != 200:
-                    raise SIWCError("provider_request_failed", result.status)
+                    raise provider_error({},result.status,headers=result.headers,secrets=sensitive)
                 yield result
         except HTTPError as exc:
             try:
-                body = strict_json(exc.read(MAX_JSON))
-            except (ValueError, OSError, HTTPException):
+                raw = exc.read(65537)
+                body = strict_json(raw) if len(raw) <= 65536 else {}
+            except (ValueError, OSError, HTTPException, RecursionError):
                 body = {}
             finally:
                 exc.close()
-            raise provider_error(body, exc.code) from None
-        except (OSError, ValueError, HTTPException):
-            raise SIWCError("network_or_protocol_error") from None
+            raise provider_error(body,exc.code,headers=exc.headers,secrets=sensitive) from None
+        except (URLError, TimeoutError) as exc:
+            reason = exc.reason if isinstance(exc,URLError) else exc
+            if isinstance(reason,ConnectTimeout):
+                category = "connection_timeout"
+            elif isinstance(reason,TimeoutError):
+                category = "read_timeout" if received else "opening_timeout"
+            else:
+                category = "network"
+            raise SIWCError("network_or_protocol_error",category=category) from None
+        except OSError:
+            raise SIWCError("network_or_protocol_error",category="network") from None
+        except (ValueError, HTTPException):
+            raise SIWCError("network_or_protocol_error",category="protocol") from None
 
     def json(self, url, **kwargs):
         with self.open(url, **kwargs) as stream:
@@ -196,8 +240,15 @@ class Vault:
         encrypted = dpapi(json.dumps(data).encode("utf-8"), True)
         with tempfile.NamedTemporaryFile(prefix="profile-", dir=self.directory, delete=False) as stream:
             temporary = Path(stream.name)
+            try:
+                stream.write(encrypted)
+                stream.flush()
+                os.fsync(stream.fileno())
+            except BaseException:
+                stream.close()
+                temporary.unlink(missing_ok=True)
+                raise
         try:
-            temporary.write_bytes(encrypted)
             os.replace(temporary, self.file)
         finally:
             temporary.unlink(missing_ok=True)
@@ -304,8 +355,9 @@ def callback_code(query, state, saved_client):
     except (KeyError, ValueError):
         raise SIWCError("invalid_callback_state") from None
     if "error" in fields:
-        raise SIWCError("authorization_denied" if fields["error"] == "access_denied"
-                        else "siwc_preview_unavailable")
+        code = {"access_denied":"authorization_denied", "unknown_registration":"unknown_registration",
+                "invalid_client":"invalid_client"}.get(fields["error"],"siwc_preview_unavailable")
+        raise SIWCError(code)
     client = fields.get("client_id", saved_client)
     if (not client or not re.fullmatch(r"[A-Za-z0-9_.-]{1,250}", client)
             or client == DYNAMIC or (saved_client and client != saved_client) or not fields.get("code")):
@@ -327,19 +379,46 @@ def grant(reply, now, previous=None):
     return {"access": access, "refresh": refresh, "expires": now + expires, "scopes": scopes.split()}
 
 
+def registration_label(client, subject):
+    # The issuer is pinned to AUTH; retain the established labels for existing vaults.
+    return hashlib.sha256(json.dumps([client,subject]).encode()).hexdigest()[:24]
+
+
+def registration(data, selected):
+    profile = data["profiles"].get(selected)
+    if profile is None:
+        raise SIWCError("unknown_registration" if selected else "sign_in_required")
+    if not isinstance(profile,dict):
+        raise SIWCError("registration_identity_mismatch")
+    client, subject = profile.get("client"),profile.get("subject")
+    if (profile.get("issuer",AUTH)!=AUTH or not isinstance(client,str) or client==DYNAMIC
+            or not re.fullmatch(r"[A-Za-z0-9_.-]{1,250}",client)
+            or not isinstance(subject,str) or not subject or registration_label(client,subject)!=selected):
+        raise SIWCError("registration_identity_mismatch")
+    return profile
+
+
+def profile_binding(profile):
+    fields = [profile.get(key) for key in ("client","subject","id")]
+    if not profile.get("refresh") or not all(isinstance(item,str) and item for item in fields):
+        raise SIWCError("sign_in_required")
+    return hashlib.sha256(json.dumps(fields,separators=(",",":")).encode()).hexdigest()
+
+
 class Sessions:
     def __init__(self, vault=None, http=None, browser=loopback, clock=time.time):
         self.vault = vault or Vault()
         self.http = http or OfficialHTTP()
         self.browser, self.clock = browser, clock
 
-    def login(self, selected=None):
+    def login(self, selected=None, *, enable_plan=False):
+        if enable_plan and not selected:
+            raise SIWCError("unknown_registration")
         with self.vault.locked() as data:
-            self.vault.save(data)  # Persist the host ID before its first registration.
-            old = data["profiles"].get(selected) if selected else None
-            if selected and not old:
-                raise SIWCError("unknown_registration")
+            old = registration(data,selected) if selected else None
+            previous_active = data["active"]
             host = data["host"]
+            self.vault.save(data)  # Persist the host ID before its first registration.
         state, nonce, verifier = (secrets.token_urlsafe(48) for _ in range(3))
 
         def authorize(redirect):
@@ -354,6 +433,8 @@ class Sessions:
                 params["id_token_hint"] = old["id"]
             elif old.get("email"):
                 params["login_hint"] = old["email"]
+            if enable_plan:
+                params["prompt"] = "consent"
             return AUTH + "/api/accounts/authorize?" + urlencode(params)
 
         query, redirect = self.browser(authorize)
@@ -368,39 +449,97 @@ class Sessions:
         info = verify_id_token(self.http, id_token, client, nonce, now)
         if old and old["subject"] != info["sub"]:
             raise SIWCError("wrong_chatgpt_account")
-        credentials = grant(reply, now)
-        if not PLAN_SCOPES <= set(credentials["scopes"]):
-            raise SIWCError("plan_permission_required")
-        label = hashlib.sha256(json.dumps([client, info["sub"]]).encode()).hexdigest()[:24]
+        scopes = reply.get("scope","")
+        if not isinstance(scopes,str):
+            raise SIWCError("invalid_token_response")
+        enabled = PLAN_SCOPES <= set(scopes.split())
+        credentials = grant(reply,now) if enabled else {"scopes":scopes.split(),"plan_disabled":True}
+        label = registration_label(client,info["sub"])
         with self.vault.locked() as data:
             prior = data["profiles"].get(label)
-            if prior != old or data["host"] != host:
+            if prior != old or data["host"] != host or data["active"] != previous_active:
                 raise SIWCError("registration_changed_during_login")
             email = info.get("email", "")
             email = email if isinstance(email, str) and re.fullmatch(r"[\x21-\x7e]{1,254}", email) else ""
-            data["profiles"][label] = {"client": client, "subject": info["sub"], "email": email,
-                                       "id": id_token, **credentials}
+            data["profiles"][label] = {"client": client, "subject": info["sub"], "issuer":info["iss"],
+                                       "email": email, "id": id_token, **credentials}
+            if old and old.get("preferred_model"):
+                data["profiles"][label]["preferred_model"] = old["preferred_model"]
             data["active"] = label
             self.vault.save(data)
+        if not enabled:
+            raise SIWCError("plan_permission_required")
         return label
 
     def accounts(self):
         with self.vault.locked() as data:
-            return [{"profile": key, "email": value["email"], "active": data["active"] == key,
-                     "locally_signed_in": bool(value.get("refresh"))}
-                    for key, value in data["profiles"].items()]
+            accounts = []
+            for key,value in data["profiles"].items():
+                try:
+                    registration(data,key)
+                    if value.get("plan_disabled"):
+                        state = "plan_permission_required"
+                    elif not value.get("refresh") or not value.get("id"):
+                        state = ("revoked_or_invalid" if value.get("session_end")=="revoked_or_invalid"
+                                 else "reauthorization_required")
+                    elif not PLAN_SCOPES <= set(value.get("scopes",())):
+                        state = "plan_permission_required"
+                    elif not isinstance(value.get("expires"),(float,int)):
+                        state = "reauthorization_required"
+                    elif value["expires"] <= self.clock()+90:
+                        state = "refresh_due"
+                    else:
+                        state = "local_session_available"
+                except SIWCError:
+                    state = "registration_identity_mismatch"
+                value = value if isinstance(value,dict) else {}
+                accounts.append({"profile":key,"email":value.get("email",""),"active":data["active"]==key,
+                                 "locally_signed_in":bool(value.get("refresh")),"session_status":state})
+            return accounts
+
+    def select(self, selected):
+        with self.vault.locked() as data:
+            profile = registration(data,selected)
+            if not PLAN_SCOPES <= set(profile.get("scopes",())):
+                if not profile.get("plan_disabled") and not profile.get("refresh"):
+                    raise SIWCError("sign_in_required")
+                raise SIWCError("plan_permission_required")
+            profile_binding(profile)
+            data["active"] = selected
+            self.vault.save(data)
 
     def selected(self):
         with self.vault.locked() as data:
             selected = data["active"]
-            if not selected or not data["profiles"][selected].get("refresh"):
+            profile = registration(data,selected)
+            if profile.get("plan_disabled"):
+                raise SIWCError("plan_permission_required")
+            if not profile.get("refresh"):
                 raise SIWCError("sign_in_required")
-            return selected, data["profiles"][selected]["email"]
+            return selected, profile["email"]
 
-    def clear(self, data, selected):
+    def binding(self, selected):
+        """Fingerprint the pinned grant without exposing its signed ID hint."""
+        with self.vault.locked() as data:
+            if data["active"]!=selected:
+                raise SIWCError("sign_in_required")
+            return profile_binding(registration(data,selected))
+
+    def model_preference(self, selected, binding, model=None):
+        with self.vault.locked() as data:
+            if data["active"]!=selected or profile_binding(registration(data,selected))!=binding:
+                raise SIWCError("approval_does_not_match_request")
+            profile = data["profiles"][selected]
+            if model is not None and model!=profile.get("preferred_model"):
+                profile["preferred_model"] = model
+                self.vault.save(data)
+            return profile.get("preferred_model")
+
+    def clear(self, data, selected, *, reason="signed_out"):
         profile = data["profiles"][selected]
-        for name in ("access", "refresh", "id", "expires", "scopes"):
+        for name in ("access", "refresh", "id", "expires", "scopes", "plan_disabled"):
             profile.pop(name, None)
+        profile["session_end"] = reason
         if data["active"] == selected:
             data["active"] = None
         self.vault.save(data)
@@ -413,42 +552,57 @@ class Sessions:
         profile.update(grant(reply, self.clock(), profile))
 
     @contextmanager
-    def bearer(self, selected):
+    def bearer(self, selected, *, redactions=None, binding=None):
         with self.vault.locked() as data:
-            if data["active"] != selected or not data["profiles"][selected].get("refresh"):
+            if data["active"] != selected:
+                if binding is not None:
+                    raise SIWCError("approval_does_not_match_request")
                 raise SIWCError("sign_in_required")
-            profile = data["profiles"][selected]
+            profile = registration(data,selected)
+            if profile.get("plan_disabled"):
+                raise SIWCError("plan_permission_required")
+            if binding is not None and profile_binding(profile)!=binding:
+                raise SIWCError("approval_does_not_match_request")
+            if not profile.get("refresh"):
+                raise SIWCError("sign_in_required")
             if profile["expires"] <= self.clock() + 90:
                 try:
                     self.refresh(profile)
                 except SIWCError as error:
                     if error.code in TERMINAL_REFRESH:
-                        self.clear(data, selected)
+                        self.clear(data, selected, reason="revoked_or_invalid")
                     raise
                 self.vault.save(data)
             if not PLAN_SCOPES <= set(profile["scopes"]):
                 raise SIWCError("plan_permission_required")
+            if redactions is not None:
+                redactions.extend(profile.get(key) for key in ("access","refresh","id","client","subject"))
             try:
                 yield profile["access"]
             except SIWCError as error:
                 if error.code in {"subscription_sharing_invalid_user", "invalid_token"}:
-                    self.clear(data, selected)
+                    self.clear(data, selected, reason="revoked_or_invalid")
                 raise
 
-    def models(self, selected):
-        with self.bearer(selected) as access:
+    def models(self, selected, *, binding=None):
+        with self.bearer(selected,binding=binding) as access:
             models = self.http.json(RESOURCE + "/models", token=access).get("models")
         if not isinstance(models, list):
             raise SIWCError("invalid_model_catalog")
         return {item["slug"]: item["display_name"] for item in models if isinstance(item, dict)
                 and item.get("visibility") == "list" and isinstance(item.get("slug"), str)
-                and isinstance(item.get("display_name"), str)}
+                and re.fullmatch(r"[A-Za-z0-9_.:-]{1,100}",item["slug"])
+                and isinstance(item.get("display_name"), str) and len(item["display_name"])<=150
+                and item["display_name"].isprintable()}
 
     def logout(self, selected=None):
         with self.vault.locked() as data:
             selected = selected or data["active"]
-            profile = data["profiles"].get(selected)
-            if not profile or not profile.get("refresh"):
+            profile = registration(data,selected)
+            if profile.get("plan_disabled"):
+                self.clear(data,selected)
+                return None  # An identity-only registration has no renewable session to revoke.
+            if not profile.get("refresh"):
                 raise SIWCError("sign_in_required")
             revoked = False
             for delay in (0, 1, 2):

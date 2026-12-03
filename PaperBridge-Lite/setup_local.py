@@ -1,11 +1,11 @@
 """Locate user-installed tools and prepare the private Lite runtime."""
 import argparse
+from dataclasses import dataclass
 from hashlib import file_digest
 import json
 import os
 from pathlib import Path
-import shutil
-import sqlite3
+import re
 import subprocess
 import sys
 
@@ -16,17 +16,67 @@ MODEL = "doclayout_yolo_docstructbench_imgsz1024.onnx"
 MODEL_SHA3 = "60be061226930524958b5465c8c04af3d7c03bcb0beb66454f5da9f792e3cf2a"
 
 
-def native_executable(name, variable):
+@dataclass(frozen=True)
+class Poppler:
+    path: Path
+    version: str
+    source: str
+
+
+def probe_poppler(candidate, source):
+    try:
+        if not isinstance(candidate, str) or not Path(candidate).is_absolute():
+            raise ValueError("expected an absolute executable path")
+        path = Path(candidate).resolve(strict=True)
+        if not path.is_file() or path.suffix.lower() != ".exe":
+            raise ValueError("expected a native .exe")
+        output = subprocess.run([str(path), "-v"], check=True, capture_output=True, timeout=10,
+                                creationflags=subprocess.CREATE_NO_WINDOW)
+        match = re.search(rb"(?m)^pdftoppm version ([0-9][0-9A-Za-z.\-]*)\b", output.stderr + output.stdout)
+        if not match:
+            raise ValueError("version output did not identify pdftoppm")
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        detail = str(error) if type(error) is ValueError else type(error).__name__
+        raise ValueError(f"Poppler failed from {source} ({detail}).") from None
+    return Poppler(path, match[1].decode("ascii"), source)
+
+
+def discover_poppler():
     config = HERE / "local-tools.json"
+    variable = "PAPERBRIDGE_POPPLER"
+    if variable in os.environ:
+        try:
+            return probe_poppler(os.environ[variable], variable)
+        except ValueError as error:
+            raise ValueError(f"{error} Correct or unset the explicit {variable} override.") from None
     settings = json.loads(config.read_text(encoding="utf-8-sig")) if config.is_file() else {}
-    configured = os.environ.get(variable) or settings.get(name)
-    located = configured or shutil.which(name + ".exe")
-    if not located:
-        raise ValueError(f"Install {name} or set {variable} to its native .exe path")
-    path = Path(located).resolve(strict=True)
-    if not path.is_file() or path.suffix.lower() != ".exe":
-        raise ValueError(f"{name} must be a native .exe")
-    return str(path)
+    if not isinstance(settings, dict):
+        raise ValueError("local-tools.json must contain a Poppler settings object.")
+    if "pdftoppm_explicit" in settings:
+        try:
+            return probe_poppler(settings["pdftoppm_explicit"], "explicit installation setting")
+        except ValueError as error:
+            raise ValueError(f"{error} Run install.ps1 -PopplerExe with a working path.") from None
+    failed = []
+    if "pdftoppm" in settings:
+        try:
+            return probe_poppler(settings["pdftoppm"], "legacy installation record")
+        except ValueError as error:
+            failed.append(str(error))
+    for folder in os.get_exec_path():
+        directory = Path(folder.strip('"'))
+        candidate = directory / "pdftoppm.exe"
+        if directory.is_absolute() and candidate.is_file():
+            try:
+                result = probe_poppler(str(candidate), "PATH")
+            except ValueError as error:
+                failed.append(str(error))
+            else:
+                if failed:
+                    print(f"{failed[0]} Using verified Poppler on PATH.", file=sys.stderr)
+                return result
+    reason = f"{failed[0]} " if failed else ""
+    raise ValueError(reason + "Install Poppler and add its bin directory to PATH, or run install.ps1 -PopplerExe.")
 
 
 def verify_layout_assets():

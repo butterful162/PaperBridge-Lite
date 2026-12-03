@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.1.0-beta.2 — RC_TEST_ONLY
+
+- Automatic independent readback and delivery handoff for the Agent.
+- Local startup and verified Poppler discovery before the native authorization prompt.
+- Source-bound ordered witnesses for production continuation. Historical experiment-only fallback omitted.
+- Qualified explicit Low and High for the official SIWC GPT-6.2 Sol combination. Default request and identities preserved.
+
 ## v0.1.0-beta.1 — Windows x64 experimental source Beta
 
 - Separate Windows venv setup, resource warmup, cache and tool discovery.

@@ -91,6 +91,100 @@ def native_form(reader, index, name):
     return fitz.open(stream=stream.getvalue(), filetype='pdf'), Semantics().read(form)
 
 
+def contained_form_calls(reader, index, page, detected):
+    """Select top-level native Forms whose transformed boxes agree with a figure detection."""
+    source = reader.pages[index]
+    resources = source["/Resources"].get("/XObject")
+    if resources is None or source.rotation or source.cropbox != source.mediabox:
+        return []
+    resources = resources.get_object()
+    graphics = {b"cm", b"g", b"G", b"rg", b"RG", b"k", b"K", b"d", b"J", b"j", b"M", b"w"}
+    drawing = {b"m", b"l", b"c", b"v", b"y", b"h", b"re", b"S", b"s", b"f", b"F", b"f*",
+               b"B", b"B*", b"b", b"b*", b"n"}
+    text = TEXT_OPERATORS | {b"Tf", b"Td", b"TD", b"Tm", b"T*", b"TL", b"Tc", b"Tw", b"Ts", b"Tz"}
+    frames = [[]]
+    ctm = [fitz.Matrix(1, 1)]
+    unsupported = [False]
+    marked = 0
+    in_text = False
+    selected = []
+    for i, (args, op) in enumerate(source.get_contents().operations):
+        if op == b"q":
+            frames.append([])
+            ctm.append(ctm[-1])
+            unsupported.append(unsupported[-1])
+        elif op == b"Q":
+            if len(frames) == 1:
+                return []
+            frames.pop()
+            ctm.pop()
+            unsupported.pop()
+        elif op in (b"BMC", b"BDC"):
+            marked += 1
+        elif op == b"EMC":
+            marked -= 1
+            if marked < 0:
+                return []
+        elif op == b"BT":
+            in_text = True
+        elif op == b"ET":
+            in_text = False
+        elif op in graphics:
+            frames[-1].append((args, op))
+            if op == b"cm":
+                ctm[-1] = fitz.Matrix(*map(float, args)) * ctm[-1]
+        elif op == b"Do" and not unsupported[-1] and not marked and not in_text and len(frames) > 1:
+            form = resources.raw_get(args[0])
+            obj = form.get_object()
+            if not isinstance(form, IndirectObject) or obj.get("/Subtype") != "/Form" or "/BBox" not in obj:
+                continue
+            matrix = fitz.Matrix(*map(float, obj.get("/Matrix", (1, 0, 0, 1, 0, 0))))
+            box = (fitz.Rect(obj["/BBox"]) * matrix * ctm[-1] * page.transformation_matrix)
+            if (box.is_empty or not page.rect.contains(box) or
+                    (box & detected).get_area() < .9 * box.get_area()):
+                continue
+            program = list(frames[0])
+            for frame in frames[1:]:
+                program += [([], b"q"), *frame]
+            program += [(args, op)] + [([], b"Q")] * (len(frames) - 1)
+            selected.append((i, box, program, form))
+        elif op != b"Do" and not (op in drawing or (in_text and op in text)):
+            # Includes clipping, unknown inherited resources and text clipping.
+            unsupported[-1] = True
+    return selected if len(frames) == 1 and not in_text and marked == 0 else []
+
+
+def replay_form_calls(reader, index, selected):
+    """Replay only the selected original Form calls and their proved state."""
+    original = reader.pages[index]
+    writer = PdfWriter()
+    dest = writer.add_blank_page(width=float(original.mediabox.width), height=float(original.mediabox.height))
+    objects = DictionaryObject()
+    for _, _, program, form in selected:
+        (name,) = next(args for args, op in program if op == b"Do")
+        objects[NameObject(name)] = form.clone(writer)
+    dest[NameObject("/Resources")] = DictionaryObject({NameObject("/XObject"): objects})
+    program = ContentStream(None, writer)
+    program.operations = [op for _, _, ops, _ in selected for op in [([], b"q"), *ops, ([], b"Q")]]
+    dest.replace_contents(program)
+    stream = BytesIO()
+    writer.write(stream)
+    return fitz.open(stream=stream.getvalue(), filetype="pdf")
+
+
+def omit_form_calls(reader, index, selected):
+    """Remove only the selected painted calls; keep the rest of the page stream."""
+    writer = PdfWriter()
+    page = writer.add_page(reader.pages[index])
+    stream = page.get_contents()
+    omitted = {i for i, _, _, _ in selected}
+    stream.operations = [op for i, op in enumerate(stream.operations) if i not in omitted]
+    page.replace_contents(stream)
+    output = BytesIO()
+    writer.write(output)
+    return output.getvalue()
+
+
 def remove_complement(source, index, box):
     """Strip complements on an isolated page. Revalidate the result before importing."""
     out = fitz.open()

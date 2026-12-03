@@ -14,6 +14,7 @@ from adapter import AdapterError, Config, Protector, TranslationRequest
 from translation_quality import ENGLISH_DATE, MONTHS, TranslationPolicy
 
 POLICY_VERSION = "lite-academic-review-2"
+DOCUMENT_OUTPUT_REVISION = "document-output-4"
 PROTOCOL_VERSION = "babeldoc-openai-v1"
 WORD = re.compile(r"[A-Za-z0-9]+(?:[-.'’][A-Za-z0-9]+)*")
 DIMENSION = (
@@ -80,6 +81,7 @@ class LitePolicy(TranslationPolicy):
 
     def __init__(self, instructions_path, glossary_path):
         super().__init__(instructions_path, glossary_path)
+        self.document_terms = None
         families = set()
         for entry in self.entries:
             if entry.get("mode") == "preserve":
@@ -122,18 +124,64 @@ class LitePolicy(TranslationPolicy):
         return not self.identifier_differences(source, target)
 
     def identifier_differences(self, source, target):
-        source, target = self.model_spacing(source), self.model_spacing(target)
+        literals = {}
+        if self.document_terms is not None:
+            from candidate_layout import explicit_literal_differences, identifier_source, prose_view
+
+            literals = explicit_literal_differences(source,target,MARKERS.pattern)
+            source = identifier_source(source,MARKERS.pattern)
+            source,target = (prose_view(text,MARKERS.pattern,self.model_spacing) for text in (source,target))
+        else:
+            source,target = self.model_spacing(source),self.model_spacing(target)
         pairs = [(entry["source"], pattern) for entry, pattern in zip(self.entries, self.patterns)
                  if entry.get("mode") == "preserve"]
         pairs.append(("metrics", self.metric))
         if self.model:
             pairs.append(("model_families", self.model))
-        return {name: {"source": pattern.findall(source), "target": pattern.findall(target)}
-                for name, pattern in pairs
-                if Counter(pattern.findall(source)) != Counter(pattern.findall(target))}
+        differences = {name: {"source": pattern.findall(source), "target": pattern.findall(target)}
+                       for name, pattern in pairs
+                       if Counter(pattern.findall(source)) != Counter(pattern.findall(target))}
+        if literals:
+            differences["source_literals"] = literals
+        return differences
 
     def recommendations(self, texts, messages):
-        return super().recommendations([self.model_spacing(text) for text in texts], messages)
+        terms = super().recommendations([self.model_spacing(text) for text in texts], messages)
+        if not self.document_terms:
+            return terms
+        selected = self.document_terms.recommendations(texts)
+        selected_sources = {term['source'] for term in selected}
+        return [term for term in terms if term['source'] not in selected_sources]+selected
+
+    def bind_document_terms(self, record, logical):
+        from document_terms import DocumentTerms
+
+        self.document_terms = DocumentTerms(record,logical)
+        self.fingerprint = fingerprint([self.fingerprint,DOCUMENT_OUTPUT_REVISION,record])
+        self.instructions += ('\n论文术语约束只用于 constraint_units 指定的 source_texts 下标（从 0 起）。'
+                              '同一概念优先沿用推荐译法。遇到不同义项、合理同义表达或槽边界时，以源文语义为准。'
+                              '只保留源中已有的缩写，不推测含义或补写全称。代码、命令参数和明确标为原样的字面值逐字保留。'
+                              '\n重排中文时保留施事、条件与结论的对应关系。正文采用中文标点，'
+                              '引用或公式标记外只加一枚必要标点。')
+        return self
+
+    def term_findings(self, source, target):
+        return self.document_terms.findings(source,target) if self.document_terms else []
+
+    def validate_reviewed_terms(self, source, target):
+        findings = [item for item in self.term_findings(source,target) if item['blocking']]
+        if findings:
+            raise AdapterError("document_term_review", "Frozen paper terminology needs reviewed verification", 422)
+
+    def candidate_layout(self, source, target, notes=None):
+        if self.document_terms is None:
+            return target,[]
+        from candidate_layout import normalize
+
+        revised,changes = normalize(source,target,MARKERS.pattern,notes)
+        if changes:
+            validate(source,revised)
+        return revised,changes
 
 
 def restore_candidate(protection, candidate):
@@ -217,11 +265,12 @@ def contact_only(text):
 
 class CodexCandidates:
     """Translate and review bounded batches, committing each accepted unit."""
-    def __init__(self, backend, policy: TranslationPolicy, database: Path, audit: Path):
+    def __init__(self, backend, policy: TranslationPolicy, database: Path, audit: Path, *, journal=None):
         self.backend = backend
         self.policy = policy
         self.database = database
         self.audit = audit
+        self.journal = journal
         self.counts = Counter()
         database.parent.mkdir(parents=True, exist_ok=True)
         with closing(sqlite3.connect(database)) as db, db:
@@ -236,9 +285,8 @@ class CodexCandidates:
 
     def key(self, source, context):
         if hasattr(self.backend, "cache_identity"):
-            return fingerprint({"source": source, "context": context, "target": "zh",
-                                "glossary_policy": self.policy.fingerprint, "policy": POLICY_VERSION,
-                                "protocol": PROTOCOL_VERSION, **self.backend.cache_identity})
+            from recovery import cache_key as bound_key
+            return bound_key(source,context,self.policy,self.backend.cache_identity)
         return cache_key(source, context, self.policy, self.backend.config)
 
     def call(self, sources, context, stage, drafts, feedback):
@@ -269,11 +317,26 @@ class CodexCandidates:
         self.counts[action + "_calls"] += 1
         if feedback:
             self.counts["targeted_retry_units"] += len(sources)
+        attempt = self.journal.start(action,[self.key(s,context) for s in sources]) if self.journal else None
         try:
-            result, usage = self.backend.translate(json.dumps(payload, ensure_ascii=False), len(sources))
+            body = json.dumps(payload,ensure_ascii=False)
+            if attempt:
+                result, usage = self.backend.translate(body,len(sources),before_send=lambda:self.journal.sending(attempt))
+            else:
+                result, usage = self.backend.translate(body,len(sources))
         except AdapterError as error:
-            self.record({"stage": action, "units": len(sources), "error": error.code, "usage": None})
+            detail = getattr(error,"diagnostic",{})
+            usage = detail.get("usage")
+            if usage:
+                self.counts.update(usage)
+            error.stage = action
+            if attempt:
+                self.journal.finish(attempt,detail,failed=True)
+            self.record({"stage":action,"units":len(sources),"error":error.code,"usage":usage,
+                         "diagnostic":detail})
             raise
+        if attempt:
+            self.journal.finish(attempt,{**self.backend.last_response,"usage":usage},failed=False)
         self.counts.update({k: v for k, v in usage.items() if k.endswith("_tokens")})
         self.record({"stage": action, "units": len(sources), "usage": usage or None})
         return protected, result
@@ -289,6 +352,8 @@ class CodexCandidates:
                     validate(source, row[0])
                     if not self.policy.identifiers_match(source, row[0]):
                         raise AdapterError("identifier_mismatch", "Cached translation needs identifier review", 422)
+                    if table == "reviewed":
+                        self.policy.validate_reviewed_terms(source,row[0])
                     self.counts[table + "_hits"] += 1
                     return row[0]
                 return None
@@ -316,19 +381,30 @@ class CodexCandidates:
                     errors = {}
                     for source, protection, output in zip(items, protected, outputs, strict=True):
                         target = None
+                        original_target = None
+                        notes = set()
                         differences = {}
                         try:
-                            target = restore_candidate(protection, output)
+                            original_target = restore_candidate(protection,output)
+                            target,layout_changes = self.policy.candidate_layout(source,original_target,notes)
                             differences = self.policy.identifier_differences(source, target)
                             if differences:
                                 raise AdapterError("identifier_mismatch", "Glossary-protected identifier changed", 422)
+                            if stage == "reviewed":
+                                self.policy.validate_reviewed_terms(source,target)
                         except AdapterError as error:
                             self.counts["validation_failures"] += 1
                             errors[source] = {"reason": error.code, "candidate": output,
                                               "expected_numbers": sorted(numbers(source, MARKERS.pattern).items()),
                                               "draft": drafts.get(source)}
+                            if error.code == "document_term_review":
+                                errors[source]["document_terms"] = self.policy.term_findings(source,target)
                             detail = {"stage": stage, "source": source, "key": keys[source],
                                       "validation_error": error.code, "repair": bool(feedback)}
+                            if notes:
+                                detail['layout_notes'] = sorted(notes)
+                            if 'source_literals' in differences:
+                                detail.update(candidate_before_normalization=original_target,identifier_differences=differences)
                             if feedback:
                                 detail.update(candidate=target if target is not None else output,
                                               protected_values=list(protection.values.values()),
@@ -338,9 +414,21 @@ class CodexCandidates:
                                 with db:
                                     db.execute("INSERT OR REPLACE INTO rejected VALUES (?,?,?)",
                                                (keys[source], stage, error.code))
+                            if self.journal:
+                                saved = db.execute("SELECT stage,reason FROM rejected WHERE key=?",
+                                                   (keys[source],)).fetchall() if feedback else None
+                                self.journal.candidate("rejected",keys[source],
+                                                       sorted(map(list,saved)) if saved else None,rejected=True)
                             continue
                         with db:
                             db.execute(f"INSERT OR REPLACE INTO {stage} VALUES (?,?)", (keys[source], target))
+                        if self.journal:
+                            self.journal.candidate(stage,keys[source],target)
+                        if layout_changes or notes:
+                            with self.audit.with_name('candidate-layout-normalizations.jsonl').open('a',encoding='utf-8') as log:
+                                log.write(json.dumps({'stage':stage,'key':keys[source],'rules':layout_changes,
+                                                      'notes':sorted(notes),'source':source,'before':original_target,
+                                                      'after':target},ensure_ascii=False)+'\n')
                         self.counts[stage + "_saved"] += 1
                         accepted[source] = target
                     return errors
@@ -363,6 +451,7 @@ class Service:
     counts: Counter = field(default_factory=Counter)
     lock: threading.Lock = field(default_factory=threading.Lock)
     observed: dict = field(default_factory=dict)
+    occurrences: Counter = field(default_factory=Counter)
 
     def increment(self, name):
         with self.lock:
@@ -407,6 +496,8 @@ class Service:
         with self.lock:
             for i in pending:
                 self.observed.setdefault(request.texts[i], None)
+                if self.collect:
+                    self.occurrences[request.texts[i]] += 1
             self.counts[request.mode] += 1
             self.counts["units"] += len(targets)
             self.counts["bibliography_passthrough"] += len(kept)
