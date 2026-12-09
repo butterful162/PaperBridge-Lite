@@ -6,17 +6,19 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 
 import pymupdf as pdf
 import numpy as np
 from PIL import Image, ImageDraw
 
+from delivery import validate_document_term_audit, validate_finishing_receipt
 from run import sha, write
 from native_regions import occurrences
 from paperbridge.daily.resources import DEFAULT, MODE_ENV
 from paperbridge.link_restoration import skip_counts, verify_restored
-from preserve import delta, matches_glyphs
+from preserve import delta, matches_glyphs, reviewed_native_regions
 from setup_local import discover_poppler
 from service import normalized, validate
 
@@ -39,14 +41,32 @@ def compare(a, b):
 
 
 def read_caption_boundaries(original, mono, dual, plan):
-    """Reopen the final formats and check every precision-isolated native region."""
+    """Reopen the final formats and independently check every precision-isolated native region."""
     proof = []
-    for entry in plan.get("region_protection", {}).get("regions", ()):
-        if not entry.get("caption_boundary"):
-            continue
+    precise = []
+    seen = set()
+    candidates = [entry for entry in plan.get("region_protection", {}).get("regions", ())
+                  if entry.get("caption_boundary") or entry.get("shared_scanline")] + reviewed_native_regions(plan)
+    for entry in candidates:
+        key = (entry["page"], entry["role"], tuple(pdf.Rect(entry["rect"])))
+        if key not in seen:
+            seen.add(key)
+            precise.append(entry)
+    for entry in precise:
         n = entry["page"]
         source = original[n-1]
         box = pdf.Rect(entry["rect"])
+        shared = entry.get("shared_scanline")
+        shared_edge = (
+            shared.get("edge")
+            if isinstance(shared, dict)
+            and shared.get("edge") in ("top", "bottom")
+            and entry.get("recombined_page_1x_max_delta") == 0
+            and entry.get("caption_boundary")
+            and ((shared["edge"] == "top" and box.y0 != int(box.y0))
+                 or (shared["edge"] == "bottom" and box.y1 != int(box.y1)))
+            else None
+        )
         reference = occurrences(source, box, normalize_fonts=True)
         source_text = normalized(source.get_text(clip=box))
         result = {"page": n, "role": entry["role"], "rect": list(box)}
@@ -60,12 +80,26 @@ def read_caption_boundaries(original, mono, dual, plan):
                 viewport = view[0]
                 if offset:
                     viewport.set_cropbox(pdf.Rect(offset, 0, offset+source.rect.width, source.rect.height))
-                pixels = [delta(pix(source, box, scale=scale), pix(viewport, box, scale=scale))
-                          for scale in (1, 2, 3)]
-            if (max(pixels) > 2 or normalized(page.get_text(clip=region)) != source_text
+                pixels = []
+                for scale in (1, 2, 3):
+                    expected = pix(source, box, scale=scale)
+                    actual = pix(viewport, box, scale=scale)
+                    if shared_edge and scale == 1:
+                        sl = slice(1, None) if shared_edge == "top" else slice(None, -1)
+                        expected, actual = expected[sl], actual[sl]
+                    pixels.append(delta(expected, actual))
+            if (max(pixels) > 2
+                    or (shared_edge and any(pixels[1:]))
+                    or normalized(page.get_text(clip=region)) != source_text
                     or not matches_glyphs(reference, occurrences(page, box, dx=offset, normalize_fonts=True))):
                 raise ValueError(f"Page {n} {entry['role']} changed after caption-boundary restoration ({name})")
             result[name] = {"maximum_delta_1_2_3": pixels, "glyph_count": len(reference)}
+        if shared_edge:
+            result["shared_scanline"] = {
+                "edge": shared_edge,
+                "pre_layout_recombined_1x_max_delta": 0,
+                "post_layout_verified_independently": True,
+            }
         proof.append(result)
     return proof
 
@@ -145,6 +179,21 @@ def main():
                                                for k,p in paths.items()):
         raise ValueError("PDF file identity changed")
     checks={"front_matter":plan.get("front_matter"), "resource_mode": mode}
+    finishing = validate_finishing_receipt(folder, data)
+    wrap_repairs = finishing["repairs"]
+    wrap_skipped = finishing["skipped"]
+    for item in wrap_skipped:
+        print(
+            f"IDENTIFIER_WRAP_SKIPPED page={item['page']} "
+            f"identifiers={','.join(item['identifiers'])} reason={item['reason']}",
+            file=sys.stderr,
+        )
+    checks["identifier_wrap"] = {
+        "status": "SKIPPED_REVIEW_REQUIRED" if wrap_skipped else "CLEAN",
+        "repairs": wrap_repairs,
+        "skipped": wrap_skipped,
+    }
+    checks["document_term_audit"] = validate_document_term_audit(folder, data)
     regions = {int(n):[tuple(item["rect"]) for item in entries]
                for n,entries in plan.get("regions",{}).items()}
     bibliography = {int(n):[tuple(item["rect"]) for item in entries if item["role"]=="bibliography"]

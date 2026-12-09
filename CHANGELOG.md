@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.1.0-beta.3 — Windows x64 prerelease
+
+- Recover low-confidence native figure and table detections when corroborated by source content. Fail closed on unresolved protection gaps.
+- Verify shared caption scanlines independently and allow only proven, bounded caption clearance.
+- Improve native captions and preserve source-verified technical identifiers. Apply safe line-wrap repairs and block verified export when a split remains unresolved.
+- Distinguish table headers from a References section and protect bibliography continuations.
+- Audit terminology across the document. Bind layout and terminology receipts through independent readback and show advisory findings to the reviewer.
+- Keep official SIWC consent and source-bound continuation of interrupted tasks. Keep earlier task chains with their original installation.
+
 ## v0.1.0-beta.2 — RC_TEST_ONLY
 
 - Automatic independent readback and delivery handoff for the Agent.

@@ -1,7 +1,7 @@
 """Source-bound preparation for the real translation and PDF pass."""
 from contextlib import closing
 from dataclasses import dataclass
-from hashlib import file_digest
+from hashlib import file_digest, sha256
 import json
 from pathlib import Path
 import re
@@ -11,7 +11,8 @@ import unicodedata
 import pymupdf as pdf
 from pypdf import PdfReader
 
-from preserve import safely_isolate, removed, replace_page, paint, occurrences, padded
+from preserve import (safely_isolate, removed, replace_page, paint, occurrences, padded,
+                      matches_glyphs, outside, delta)
 from adapter import Config
 from service import MARKERS, cache_key, contact_only, fingerprint, validate
 
@@ -24,6 +25,7 @@ class Line:
     source: str
     fontsize: float
     rows: int = 1
+    literals: tuple = ()
 
 
 def lines(page):
@@ -96,7 +98,7 @@ def cover_page(original, working, reader, plans):
     return Line("title", 1, box, text, largest, len(title_rows))
 
 
-def prepare_lines(source_path, working_path, target, plans, front_receipt=None):
+def prepare_lines(source_path, working_path, target, plans, front_receipt=None, *, caption_bindings=(), caption_evidence=None):
     """Optionally isolate a cover title, byline and source-credit URLs."""
     reader = PdfReader(source_path)
     replacements = []
@@ -133,8 +135,62 @@ def prepare_lines(source_path, working_path, target, plans, front_receipt=None):
                 replace_page(working, page.number, cut)
                 replacements.append(Line("credit", page.number+1, box, text_of(spans),
                                          max(s["size"] for s in ink)))
+        for item in caption_bindings:
+            line, proof = prepare_bound_caption(original,working,plans,item)
+            replacements.append(line)
+            if caption_evidence is not None:
+                caption_evidence.append(proof)
         working.save(target, garbage=4, deflate=True)
     return replacements
+
+
+
+def prepare_bound_caption(original, working, plans, item):
+    """Place a complete native caption in the existing local text-line layout path."""
+    n = item["page"]
+    if n>len(original):
+        raise ValueError("Reviewed caption page is outside the original")
+    source, staged = original[n-1],working[n-1]
+    box = pdf.Rect(item["rect"])
+    text = "".join(item["wire"])
+    matching = [(spans,bounds) for spans,bounds in lines(source) if box.contains(bounds)
+                and "".join(s["text"] for s in spans)==text]
+    tables = [r for role,r,_ in plans.get(n,()) if role=="table"
+              and 0<box.y0-r.y1<=24 and (r & pdf.Rect(box.x0,r.y0,box.x1,r.y1)).width>=.75*r.width]
+    glyphs = occurrences(source,box)
+    trace = "".join(chr(key[0]) for key,_ in glyphs)
+    native = source.get_text(clip=box)
+    if (source.rotation or source.rect!=staged.rect or not source.rect.contains(box)
+            or len(matching)!=1 or len(tables)!=1 or not re.match(r"^Table\s+(?:\d+|[A-Z])\.",text)
+            or text!=native.rstrip("\n") or sha256(native.encode()).hexdigest()!=item["text_sha256"]
+            or native!=staged.get_text(clip=box) or not matches_glyphs(glyphs,occurrences(staged,box))
+            or any(box.intersects(other) for _,other,_ in plans.get(n,()))
+            or any(box.intersects(pdf.Rect(bounds)) for kind,bounds in source.get_bboxlog() if not kind.endswith("-text"))
+            or "".join(trace.split())!="".join(text.split())
+            or any(literal not in text for literal in item["literals"])):
+        raise ValueError("Reviewed caption lacks an exact, separate native source line")
+    offsets = []
+    visible = [values for key,values in glyphs if not chr(key[0]).isspace()]
+    start = 0
+    for fragment in item["wire"]:
+        stop = start+len("".join(fragment.split()))
+        piece = visible[start:stop]
+        if not piece or any(a[0]>=b[0] for a,b in zip(piece,piece[1:])):
+            raise ValueError("Reviewed caption fragments are not in native reading order")
+        offsets.append({"glyph_start":start,"glyph_end":stop,"first_x":piece[0][0],"last_x":piece[-1][0]})
+        start = stop
+    if any(a["last_x"]>=b["first_x"] for a,b in zip(offsets,offsets[1:])):
+        raise ValueError("Reviewed caption fragments cross native reading order")
+    cut = removed(staged,box)
+    if cut is None:
+        raise ValueError("Reviewed caption could not be separated from the table")
+    with pdf.open(stream=cut,filetype="pdf") as cleared:
+        if any(delta(outside(staged,box,scale=s),outside(cleared[0],box,scale=s)) for s in (1,2,3)):
+            raise ValueError("Clearing the reviewed caption changed neighboring paint")
+    replace_page(working,n-1,cut)
+    fontsize = max(span["size"] for span in matching[0][0])
+    return (Line("table_caption",n,box,text,fontsize,literals=tuple(item["literals"])),
+            {**item,"source_text":text,"fragment_locations":offsets,"table_rect":list(tables[0])})
 
 
 def bind_splits(source, specification, inputs):

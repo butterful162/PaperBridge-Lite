@@ -22,7 +22,7 @@ sys.path.insert(0, str(PROJECT))
 
 from adapter import AdapterError, LocalServer, child_environment
 from diagnostics import atomic_json, write_failure
-from document_terms import SCHEMA as DOCUMENT_TERM_SCHEMA, build as build_document_terms
+from document_terms import REVISION as DOCUMENT_TERM_REVISION, SCHEMA as DOCUMENT_TERM_SCHEMA, source_bound
 from paperbridge.daily.resources import DEFAULT, LOW_MEMORY, MODE_ENV, budget, supervise
 from service import CodexCandidates, LitePolicy, MARKERS, Service, fingerprint, normalized, validate
 
@@ -41,16 +41,33 @@ def translation_policy(terms=None, logical=None):
     return policy if terms is None else policy.bind_document_terms(terms,logical)
 
 
+
+def source_document_terms(source, pages, logical, source_sha256, caption_literals=None, *,
+                          revision=DOCUMENT_TERM_REVISION):
+    base_policy = LitePolicy(PROJECT/"translation-instructions.txt",PROJECT/"cv-glossary.json")
+    tracked, embedded = base_policy.spacing_patterns()
+    record = source_bound(logical,source_sha256,MARKERS.pattern,source,pages,
+                          tracked_patterns=tracked,embedded_pattern=embedded,revision=revision)
+    if caption_literals:
+        record["caption_literals"] = caption_literals
+    return record
+
+
 def document_term_audit(logical, translations, policy, failures):
     findings = [{"unit":unit,**item} for unit,source in enumerate(logical)
                 if source in translations for item in policy.term_findings(source,translations[source])]
+    if policy.document_terms is not None:
+        findings.extend(policy.document_terms.cross_unit_findings(logical, translations))
+    for unit,source in enumerate(logical):
+        if source not in translations:
+            continue
+        target = translations[source]
+        if policy.code_difference(source,target):
+            findings.append({"unit":unit,"term":"code identifier","code":"code_identifier_changed","blocking":True})
     unresolved = [unit for unit,source in enumerate(logical) if failures.get(source)=="document_term_review"]
     return {"findings":findings,"unresolved_units":unresolved}
 
-
 def require_document_term_audit(folder, logical, translations, policy, failures):
-    if policy.document_terms is None:
-        return
     base = {"schema":1,"policy":policy.fingerprint,"units":len(logical),"reviewed":len(translations),
             "candidate_sha256":fingerprint([(source,translations.get(source)) for source in logical])}
     audit = None
@@ -86,20 +103,43 @@ def require_document_term_audit(folder, logical, translations, policy, failures)
         raise RuntimeError("Final terminology review required; see document-term-audit.json")
 
 
-def read_bound_regions(path, source):
-    spec = json.loads(path.read_text(encoding="utf-8-sig"))
+def read_bound_regions(path, source, *, digest=None):
+    data = path.read_bytes()
+    if digest and sha256(data).hexdigest()!=digest:
+        raise ValueError("Prepared source-bound manifest changed")
+    spec = json.loads(data.decode("utf-8-sig"))
     if (not isinstance(spec, dict) or set(spec) != {"source_sha256", "regions"}
             or spec["source_sha256"] != sha(source) or not isinstance(spec["regions"], list)
             or not spec["regions"]):
         raise ValueError("Region protection must bind to the original PDF SHA-256")
-    required = {"page", "role", "detected_rect", "rect", "text_sha256"}
+    common = {"page","role","rect","text_sha256"}
     for item in spec["regions"]:
-        if (not isinstance(item, dict) or set(item) != required or type(item["page"]) is not int
-                or item["page"] < 1 or item["role"] not in ("table", "bibliography", "figure")
-                or not isinstance(item["text_sha256"], str)
-                or not re.fullmatch(r"[a-f0-9]{64}", item["text_sha256"])):
+        if (not isinstance(item,dict) or not common<=item.keys() or type(item["page"]) is not int
+                or item["page"]<1 or not isinstance(item["text_sha256"],str)
+                or not re.fullmatch(r"[a-f0-9]{64}",item["text_sha256"])):
             raise ValueError("Malformed bound region protection")
-        for rect in (item["rect"], item["detected_rect"]):
+        role = item["role"]
+        coords = ("rect",)
+        if set(item)==common|{"detected_rect"} and role in ("table","bibliography","figure"):
+            coords += ("detected_rect",)
+        elif set(item)==common|{"caption_sha256","wire"} and role in ("figure","table"):
+            if not isinstance(item["caption_sha256"],str) or not re.fullmatch(r"[a-f0-9]{64}",item["caption_sha256"]):
+                raise ValueError(f"Reviewed {role} needs a native caption identity")
+        elif set(item)==common|{"captionless","wire"} and role in ("figure","table"):
+            if item["captionless"] is not True:
+                raise ValueError(f"Captionless reviewed {role} requires captionless=true")
+        elif not (set(item)==common|{"wire","literals"} and role=="table_caption"):
+            raise ValueError("Unknown source-bound region format")
+        for name in ("wire","literals"):
+            allow_empty = name=="wire" and role=="figure" and item.get("captionless") is True
+            if name in item and (not isinstance(item[name],list) or (not allow_empty and not item[name])
+                    or not all(isinstance(x,str) and x.strip() for x in item[name])
+                    or len(set(item[name]))!=len(item[name])):
+                raise ValueError("Invalid source-bound wire or literals")
+        if role=="table_caption" and len(item["wire"])<2:
+            raise ValueError("Reviewed caption must identify its original fragments")
+        for name in coords:
+            rect = item[name]
             if (not isinstance(rect, list) or len(rect) != 4
                     or not all(type(v) in (int, float) and math.isfinite(v) for v in rect)
                     or rect[0] >= rect[2] or rect[1] >= rect[3]):
@@ -205,12 +245,32 @@ def scope_safety(folder, scope, inputs=None):
              for i, text in enumerate(inputs or (), 1) if "\x00" in text]
     caption_errors = scope.get("caption_layout", {}).get("errors", ())
     decoration_errors = scope.get("caption_decorations", {}).get("errors", ())
-    status = ("SCOPE_BLOCKED" if refused or ambiguous or nulls or caption_errors or decoration_errors else
+    status = ("SCOPE_BLOCKED" if refused or ambiguous or nulls or caption_errors or decoration_errors
+              or scope.get("source_binding_errors") else
               "SCOPE_SAFE" if inputs is not None else "SCOPE_PENDING")
     scope["safety"] = {"status": status, "unresolved_regions": len(refused),
                        "ambiguous_bibliography_pages": ambiguous, "nul_units": nulls}
     write(folder/"scope.json", scope)
     return status
+
+
+
+def verify_bound_collection(scope, inputs):
+    errors = []
+    bound_visuals = [row for row in scope.get("region_protection",{}).get("regions",())
+                     if row.get("method") in ("reviewed_native_figure","reviewed_native_table")]
+    compact = lambda x:"".join(x.split())
+    for row in bound_visuals:
+        role = row.get("role","figure")
+        caption_mismatch = ("native_caption" in row
+                            and sum(compact(row["native_caption"])==compact(unit) for unit in inputs)!=1)
+        if (set(row.get("wire",())) & set(inputs)) or caption_mismatch:
+            errors.append({"page":row["page"],"reason":f"Reviewed {role} labels or exterior caption drifted"})
+    for caption in scope.get("source_bound_captions",()):
+        if set([*caption["wire"],caption["source_text"]]) & set(inputs):
+            errors.append({"page":caption["page"],"reason":"Removed native caption still reached collection"})
+    if errors:
+        scope["source_binding_errors"] = errors
 
 
 def verify_final_caption_layout(folder, evidence, planned):
@@ -260,6 +320,7 @@ def live_candidates(source, folder, working, pages, accent, api, layout, replace
         ):
             evidence["errors"].append({"reason": "caption layout source or staged input changed during collection"})
         scope["caption_layout"] = evidence
+    verify_bound_collection(scope, inputs)
     status = scope_safety(folder, scope, list(dict.fromkeys(inputs + logical)))
     layout_plan = {"title": title, "wire_units": len(inputs),
           "natural_language_units": len(logical), "protected_wire_units": len(ready),
@@ -270,7 +331,11 @@ def live_candidates(source, folder, working, pages, accent, api, layout, replace
     write(folder/"translation-plan.json",layout_plan)
     terms = None
     if status=="SCOPE_SAFE" and (collect_plan or (recovery and recovery.get('document_term_schema'))):
-        terms = build_document_terms(logical,layout_plan["source_sha256"],MARKERS.pattern)
+        literals = {line.source: list(line.literals) for line in replacements if line.literals}
+        sealed_terms = (recovery or {}).get("document_terms") or {}
+        revision = sealed_terms.get("revision", DOCUMENT_TERM_REVISION)
+        terms = source_document_terms(source, pages, logical, layout_plan["source_sha256"],
+                                      literals, revision=revision)
     if collect_plan:
         if terms is not None:
             write(folder/"document-terms.json",terms)
@@ -406,20 +471,27 @@ def run(source, profile, folder, probe_pages=None, accent=None, live=False, repa
         layout = api[3].load_available()
         working = folder / "scope-input.pdf"
         region_evidence = []
+        scope_diagnostics = []
+        caption_bindings = [item for item in bound_regions if item["role"]=="table_caption"]
+        visual_bindings = [item for item in bound_regions if item["role"]!="table_caption"]
         plans, whole, appendix, uncertain, refusals, captions = prepare(
-            source, working, layout, bound_regions=bound_regions, region_evidence=region_evidence)
+            source, working, layout, bound_regions=visual_bindings,
+            region_evidence=region_evidence, diagnostics=scope_diagnostics)
+        caption_proof = []
         if live:
             from live import prepare_lines
 
             live_input = folder/"live-input.pdf"
             front_matter = {}
-            replacements = prepare_lines(source, working, live_input, plans, front_receipt=front_matter)
+            replacements = prepare_lines(source,working,live_input,plans,front_receipt=front_matter,
+                                         caption_bindings=caption_bindings,caption_evidence=caption_proof)
             working = live_input
         scope = {
             "regions": {n: [{"role": role, "rect": list(box)} for role, box, _ in items]
                         for n, items in plans.items()},
             "bibliography_only_pages": whole, "appendix_starts": appendix,
             "bibliography_ambiguous": uncertain, "refused": refusals, "captions": captions,
+            "diagnostics": scope_diagnostics,
             "front_matter": front_matter,
         }
         if region_evidence:
@@ -432,6 +504,8 @@ def run(source, profile, folder, probe_pages=None, accent=None, live=False, repa
                 path.write_bytes(carrier)
                 row["carrier_file"] = path.relative_to(folder).as_posix()
             scope["region_protection"] = {"source_sha256": sha(source), "regions": region_evidence}
+        if caption_proof:
+            scope["source_bound_captions"] = caption_proof
         write(folder / "scope.json", scope)
         bibliography = ""
         pages = ",".join(str(n) for n in range(1, page_count+1) if n not in whole)
@@ -484,12 +558,13 @@ def run(source, profile, folder, probe_pages=None, accent=None, live=False, repa
             if len(pdf) != page_count:
                 raise ValueError(f"Unexpected page count in {path.name}: {len(pdf)}")
     if not probe_pages:
-        from preserve import finish
+        from preserve import finish, reviewed_native_regions
 
         separator = "-" if live else ".TEST_ONLY."
         outputs = tuple(output / f"{source.stem}{separator}{kind}.pdf" for kind in ("zh", "en-zh"))
         finish(paths[0], source, plans, whole, outputs, folder, refusals,
-               live=live, lines=replacements, candidates=all_translations)
+               live=live, lines=replacements, candidates=all_translations,
+               native_regions=reviewed_native_regions(scope))
     else:
         outputs = []
         for kind, path in zip(("zh", "en-zh"), paths, strict=True):
@@ -499,7 +574,7 @@ def run(source, profile, folder, probe_pages=None, accent=None, live=False, repa
     files = {}
     for kind, name in zip(("zh", "en-zh"), outputs, strict=True):
         files[kind] = {"path": str(name), "sha256": sha(name), "bytes": name.stat().st_size}
-    write(folder / "result.json", {
+    result = {
         "status": "REAL_LAYOUT_PRODUCED" if live else "TEST_ONLY_LAYOUT_PRODUCED",
         "source": str(source), "source_sha256": sha(source),
         "versions": {pkg: version(pkg) for pkg in ("BabelDOC", "pdf2zh-next", "PyMuPDF", "pypdf")},
@@ -509,7 +584,19 @@ def run(source, profile, folder, probe_pages=None, accent=None, live=False, repa
         "task_options": {"split_repairs": len(repairs), "reviewed_continuation": bool(continuation)},
         "transform": ("ChatGPT-plan translation and review" if subscription else
                       "source-bound offline review" if live else "deterministic CJK substitution"),
-    })
+    }
+    if not probe_pages:
+        result["layout_receipt_schema"] = 2
+        result["finishing_sha256"] = sha(folder / "finishing.json")
+        audit = folder / "document-term-audit.json"
+        if not live:
+            atomic_json(audit, {"schema": 1, "policy": "deterministic-layout-fixture", "units": 0,
+                                "reviewed": 0, "candidate_sha256": fingerprint([]), "findings": [],
+                                "unresolved_units": [], "status": "CHECKED"})
+        if not audit.is_file():
+            raise ValueError("Layout is missing the final terminology audit receipt")
+        result["document_term_audit_sha256"] = sha(audit)
+    write(folder / "result.json", result)
 
 
 def main():

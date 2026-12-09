@@ -2,16 +2,16 @@
 
 ## Reviewed original regions / 原文区域保护
 
-`--protect-regions` applies to `plan`, `translate`, and `resume`. It can resolve a reported isolation refusal for a **table** or **bibliography** when the Agent or reader can identify a tighter native boundary. Start with the existing `scope.json` and a rendered original. A figure, new area with no refusal, or a text-only exclusion does not qualify for this option.
+`--protect-regions` applies to `plan`, `translate`, and `resume`. It can resolve a reported isolation refusal for a **figure**, **table**, or **bibliography** when the Agent or reader can identify a tighter native boundary. Start with the existing `scope.json` and a rendered original. Confirm a matching source refusal for the boundary-refinement format below.
 
-`--protect-regions` 适用于计划、翻译和离线续接。先阅读零模型计划的 `scope.json`，定位 `refused` 的表格或书目，渲染原页并核实区域边界、相邻正文及外部题注。能取得原生隔离的边界才纳入清单。
+`--protect-regions` 适用于计划、翻译和离线续接。先阅读零模型计划的 `scope.json`，定位 `refused` 的图、表或书目，渲染原页并核实区域边界、相邻正文及外部题注。能取得原生隔离的边界才纳入清单。
 
 The manifest is UTF-8 JSON with exactly `source_sha256` and a nonempty `regions` list. Each record contains:
 
 | Field | Value |
 |---|---|
 | `page` | One-based original page number / 原始页码从 1 起 |
-| `role` | `table` or `bibliography`, matching the refusal |
+| `role` | `figure`, `table`, or `bibliography`, matching the refusal |
 | `detected_rect` | Exact `rect` copied from the current refusal |
 | `rect` | Reviewed bounds `[x0, y0, x1, y1]` in PyMuPDF page points, origin at top left |
 | `text_sha256` | SHA-256 of UTF-8 `page.get_text(clip=pymupdf.Rect(rect))`, with no text normalization |
@@ -49,6 +49,12 @@ Use a fresh task ID and rerun the real plan for your document. Inspect the new `
 
 引擎将 PDF、页号、角色、拒绝边界和区域文本绑定。修订框应在页内，与对应拒绝区域充分重合，并避开已有保护区域和题注。引擎物理隔离载体，核验原字形、位置、清除结果及 1、2、3 倍原生绘制一致性。任何失败都应重新检查真实原页。整表数据和相邻内容无法安全分离时，维持 L3。
 
+For a diagnosed missed figure or table, the reviewed-native format binds the original PDF, page, role, native bounds and clipped text digest. Keep the same top-level fields. Replace `detected_rect` with `caption_sha256` and `wire`. The caption digest uses the complete native caption string. `wire` lists the exact protected labels expected to disappear from collection. A source-proven captionless region uses `captionless: true` in place of the caption digest. Confirm the isolation, exterior caption and collected wire evidence before translating.
+
+For an explicitly reviewed single-line table caption, use `role: "table_caption"` with `page`, `rect`, `text_sha256`, `wire` (at least two exact source fragments in reading order), and `literals` (exact tokens to retain). The original source line must match and sit separately below a protected table.
+
+对于预检定位的漏检图表，可用原生区域格式绑定源文件、页码、角色、边界及裁剪文字摘要，并提供原生完整题注摘要和待保护的标签原文。确认无题注时用 `captionless: true`。单行表题的人工保护格式还需按原顺序提供原生片段和必须保留的字面值。翻译前重新核对实际计划和保护证据。
+
 ## Offline candidate review / 候选离线编审
 
 When an earlier task completed at candidate rejection, an Agent or reviewer can compare each rejected translation with the actual page and prepare a source-bound continuation. Keep the original task receipts. The continuation JSON contains:
@@ -72,8 +78,12 @@ The CLI exposes plan, guarded translation, reviewed continuation and final-file 
 
 局部排版修复需要 Agent 或人工核对原件，并针对实际 PDF 处理。保留原候选和执行回执，分别验证两种输出，更新修订件身份并重新回读和渲染。通用入口没有自动移动公式或替换局部绘制的命令。
 
+For beta.3, the independent check requires the bound `finishing.json` and `document-term-audit.json`. The per-readback `review-checks.json` and `REVIEW_TARGETS` carry the same terminology notes. Review advisory notes against the page. A blocking term finding, incomplete receipt, changed digest, or unresolved `identifier_wrap_skipped` prevents verified export. Keep the source and run evidence together when investigating a block.
+
+beta.3 的独立回读要求绑定排版和术语审校回执。非阻断提示同步到回读文件及最终审核目标。阻断级术语问题、缺失或被改动的回执、未解决的标识符断行均会阻止验证导出。
+
 ## Continuation and review handoff
 
-The production entry `continue PARENT_RUN_ID` checks the sealed plan and its original ordered witness, then uses the same model and effort. A pending remote request needs a new user SEND. Use `--offline-only` when all reviews are available. The entry completes independent readback and emits `REVIEW_TARGETS`, and accepts `--output-dir` for subsequent reviewed export. Keep the original environment for private historical experiment chains that predate the production witness. An unproven order change is blocked.
+The production entry `continue PARENT_RUN_ID` checks the sealed plan and its original ordered witness, then uses the same model and effort. A pending remote request needs a new user SEND. Use `--offline-only` when all reviews are available. The entry completes independent readback and emits `REVIEW_TARGETS`, and accepts `--output-dir` for subsequent reviewed export. Keep beta.2 tasks, caches and reviewed exports with the beta.2 installation. The beta.3 candidate policy and receipts have new identities. An unproven order change is blocked. The public build supports interrupted-task continuation and re-export of a qualified review.
 
 Targeted fixes may see only the selected source unit with its feedback. Review sentence continuations around page/column breaks, crops, formulas and figures. Episode-specific fixes require source evidence.

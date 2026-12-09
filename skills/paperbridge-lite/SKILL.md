@@ -15,4 +15,6 @@ Read the REVIEW_TARGETS JSON line for the actual RUN_ID, READBACK_ID, original, 
 
 When both files pass human-level review, `export RUN_ID --reviewed READBACK_ID` uses the requested and approved destination. Without a destination, present the checked internal pair with its paths. Never invent a readback ID or supply `--reviewed` on the basis of a machine pass alone. Confirm the export receipt, the two actual files and their hashes, then return their paths. Explain any material verified limits.
 
+Read the terminology notes included in REVIEW_TARGETS with the two actual PDFs. A missing or changed audit receipt or an unresolved identifier-wrap record blocks verified export.
+
 When resuming, derive a new node through `continue PARENT_RUN_ID`; inherit the sealed model and effort. Pass the authorized destination as --output-dir if needed. For verified complete candidates, use `--offline-only`. An online continuation requires its own new user SEND when the sealed missing scope is shown. Apply the same check, physical review and export sequence to the child. A requested re-export reuses the qualified review and calls only export. An output conflict preserves the old files and the reviewed internal pair; wait for an authorized distinct destination if needed.

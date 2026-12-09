@@ -215,6 +215,25 @@ def scope_identity(scope):
     result = {k:scope[k] for k in keep if k in scope}
     caption = scope.get("caption_layout",{})
     result["caption_layout"] = {k:v for k,v in caption.items() if k!="staged_sha256"}
+    figures = [{k:v for k,v in item.items() if k not in ("carrier_file","carrier_sha256")}
+               for item in scope.get("region_protection",{}).get("regions",())
+               if item.get("method")=="reviewed_native_figure"]
+    if figures:
+        result["source_bound_figures"] = figures
+    tables = [{k:v for k,v in item.items() if k not in ("carrier_file","carrier_sha256")}
+              for item in scope.get("region_protection",{}).get("regions",())
+              if item.get("method")=="reviewed_native_table"]
+    if tables:
+        result["source_bound_tables"] = tables
+    recovered = [{k:v for k,v in item.items() if k not in ("carrier_file","carrier_sha256")}
+                 for item in scope.get("region_protection",{}).get("regions",())
+                 if item.get("method") in ("subthreshold_visual_recovery",
+                                           "automatic_caption_boundary",
+                                           "automatic_tight_caption_boundary")]
+    if recovered:
+        result["recovered_regions"] = recovered
+    if scope.get("source_bound_captions"):
+        result["source_bound_captions"] = scope["source_bound_captions"]
     return result
 
 
@@ -251,8 +270,8 @@ def load_plan(folder,policy,identity):
 
 
 def recovery_document_terms(chain,index,config):
-    from document_terms import SCHEMA, build
-    from service import MARKERS
+    from document_terms import SCHEMA, SUPPORTED_REVISIONS, build, source_bound
+    from service import LitePolicy, MARKERS
 
     schema = config.get('document_term_schema')
     if schema is None:
@@ -267,7 +286,32 @@ def recovery_document_terms(chain,index,config):
                 raise ValueError('Unsealed document terminology')
         record = read_json(folder/'document-terms.json',LIMIT)
         plan = read_json(folder/'approved-plan.json',LIMIT)
-        expected = build(plan['logical'],config['cache_identity']['source_sha256'],MARKERS.pattern)
+        source_sha = config['cache_identity']['source_sha256']
+        if plan['quality']!=POLICY_VERSION:
+            raise ValueError('Frozen translation quality version differs')
+        revision = record.get('revision')
+        if revision not in SUPPORTED_REVISIONS:
+            raise ValueError('Unsupported document terminology revision')
+        source_keys = {'wire_identifiers','wire_identifier_review','wire_spacing','wire_spacing_review','caption_literals'}
+        if source_keys & record.keys():
+            layout = read_json(folder/'translation-plan.json',LIMIT)
+            if fingerprint(layout)!=plan['layout_plan']:
+                raise ValueError('Frozen identifier page scope changed')
+            source = chain.source(root['identity'])
+            if hash_file(source)!=source_sha:
+                raise ValueError('Frozen identifier source changed')
+            tracked, embedded = (), None
+            if {'wire_spacing','wire_spacing_review'} & record.keys():
+                project_root = Path(__file__).resolve().parents[1]
+                base_policy = LitePolicy(project_root/"translation-instructions.txt",project_root/"cv-glossary.json")
+                tracked, embedded = base_policy.spacing_patterns()
+            expected = source_bound(plan['logical'],source_sha,MARKERS.pattern,source,layout['selected_pages'],
+                                    tracked_patterns=tracked,embedded_pattern=embedded,revision=revision)
+            literals = {line["source"]:line["literals"] for line in layout["local_lines"] if line.get("literals")}
+            if literals:
+                expected["caption_literals"] = literals
+        else:
+            expected = build(plan['logical'],source_sha,MARKERS.pattern,revision=revision)
         if record!=expected:
             raise ValueError('Document term planning inputs changed')
         return record,plan['logical']

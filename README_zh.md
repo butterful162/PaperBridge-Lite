@@ -1,8 +1,10 @@
-# PaperBridge-Lite v0.1.0-beta.2 (RC_TEST_ONLY)
+# PaperBridge-Lite v0.1.0-beta.3 (RC_TEST_ONLY)
 
-PaperBridge-Lite 是实验性的 Agent 辅助学术 PDF 翻译工具，将英文论文排版为中文单语和左英右中双语 PDF。本 Beta 在 Windows x64、CPython 3.12.10 上完成验收。翻译使用官方 Sign in with ChatGPT 预览接口及用户自身符合资格的订阅额度，命令行入口无需安装 Codex CLI 或配置额外 API Key。
+PaperBridge-Lite 是实验性的 Agent 辅助学术 PDF 翻译工具，将英文论文排版为中文单语和左英右中双语 PDF。本候选在 Windows x64、CPython 3.12.10 上执行离线回归。翻译使用官方 Sign in with ChatGPT 预览接口及用户自身符合资格的订阅额度，命令行入口无需安装 Codex CLI 或配置额外 API Key。
 
-当前 SIWC Beta 已有一篇 18 页真实论文达到 L1，交付前进行了四条候选的局部编审及三处绘制位置修正。此前三篇真实论文是在独立的个人版上交付的。发行包中的测试及示例均使用合成内容。每篇论文都需要完成实际阅读复核。
+beta.3 改进了图表保护、紧邻题注、参考文献识别及技术标识符断行。独立回读绑定排版和术语审校回执，并将非阻断提示交给最终审核。仍有标识符断行待处理时，验证导出会阻断。请并行安装 beta.3 并使用原版本处理旧任务。 [变更记录](CHANGELOG.md) · [恢复说明](RECOVERY.md)
+
+既往 SIWC beta 的真实论文验收为历史记录。本候选使用合成材料作离线验证。每篇论文仍需实际阅读复核。
 
 ## Windows x64 安装
 

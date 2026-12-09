@@ -163,11 +163,150 @@ def inspect_destination(value, reserved, task):
         return path
 
 
+SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
+FINISHING_RECEIPT_SCHEMA = 2
+TERM_AUDIT_REQUIRED_FIELDS = ("status", "findings", "unresolved_units", "candidate_sha256")
+TERM_AUDIT_CHECK_FIELDS = frozenset({"path", "sha256", "status", "blocking_count", "note_count", "notes"})
+
+
+def validate_finishing_receipt(folder, layout):
+    """Strictly verify finishing.json, finishing_sha256, and explicit wrap lists."""
+    digest = layout.get("finishing_sha256")
+    if not isinstance(digest, str) or not SHA256_RE.fullmatch(digest):
+        raise ValueError("Missing or malformed finishing_sha256 in result.json")
+    finishing_path = folder / "finishing.json"
+    if not finishing_path.is_file():
+        raise ValueError("Finishing layout receipt (finishing.json) is missing")
+    if hash_file(finishing_path) != digest:
+        raise ValueError("The finishing layout receipt changed")
+    finishing_data = read_json(finishing_path, LIMIT)
+    if not isinstance(finishing_data, dict):
+        raise ValueError("Finishing layout receipt is malformed")
+    layout_schema = layout.get("layout_receipt_schema")
+    if layout_schema is not None:
+        if layout_schema != FINISHING_RECEIPT_SCHEMA:
+            raise ValueError(f"Unsupported layout_receipt_schema: {layout_schema!r}")
+        if finishing_data.get("schema") != FINISHING_RECEIPT_SCHEMA:
+            raise ValueError("Finishing layout receipt is missing matching schema version")
+    elif "schema" in finishing_data and finishing_data["schema"] != FINISHING_RECEIPT_SCHEMA:
+        raise ValueError(f"Unsupported finishing.json schema: {finishing_data['schema']!r}")
+    if "identifier_wrap_repairs" not in finishing_data or "identifier_wrap_skipped" not in finishing_data:
+        raise ValueError("Finishing receipt is missing required identifier_wrap_repairs or identifier_wrap_skipped fields")
+    repairs = finishing_data["identifier_wrap_repairs"]
+    skipped = finishing_data["identifier_wrap_skipped"]
+    if not isinstance(repairs, list) or not isinstance(skipped, list):
+        raise ValueError("Malformed identifier wrap receipt in finishing.json")
+    for item in skipped:
+        if (
+            not isinstance(item, dict)
+            or type(item.get("page")) is not int
+            or item["page"] < 1
+            or not isinstance(item.get("identifiers"), list)
+            or not item["identifiers"]
+            or any(not isinstance(tok, str) or not tok for tok in item["identifiers"])
+            or not isinstance(item.get("reason"), str)
+            or not item["reason"]
+        ):
+            raise ValueError("Malformed skipped identifier wrap entry in finishing.json")
+    return {"digest": digest, "repairs": repairs, "skipped": skipped}
+
+
+def validate_document_term_audit(folder, layout):
+    """Unconditionally verify bound document-term-audit.json and extract non-blocking review notes."""
+    digest = layout.get("document_term_audit_sha256")
+    if not isinstance(digest, str) or not SHA256_RE.fullmatch(digest):
+        raise ValueError("Missing or malformed document_term_audit_sha256 in result.json")
+    audit_path = folder / "document-term-audit.json"
+    if not audit_path.is_file():
+        raise ValueError("Final terminology audit receipt (document-term-audit.json) is missing")
+    if hash_file(audit_path) != digest:
+        raise ValueError("The final terminology audit receipt changed")
+    audit = read_json(audit_path, LIMIT)
+    if not isinstance(audit, dict):
+        raise ValueError("Final terminology audit receipt is malformed")
+    for field in TERM_AUDIT_REQUIRED_FIELDS:
+        if field not in audit:
+            raise ValueError(f"Final terminology audit receipt is missing required field: {field}")
+    status = audit["status"]
+    findings = audit["findings"]
+    unresolved = audit["unresolved_units"]
+    cand_sha = audit["candidate_sha256"]
+    if (
+        status not in {"CHECKED", "CHECKED_WITH_NOTES"}
+        or not isinstance(findings, list)
+        or not isinstance(unresolved, list)
+        or unresolved
+        or not isinstance(cand_sha, str)
+        or not SHA256_RE.fullmatch(cand_sha)
+    ):
+        raise ValueError("Final terminology audit is invalid or blocked")
+    for item in findings:
+        if (
+            not isinstance(item, dict)
+            or "blocking" not in item
+            or type(item["blocking"]) is not bool
+            or item["blocking"]
+            or type(item.get("unit")) is not int
+            or item["unit"] < 0
+            or not isinstance(item.get("term"), str)
+            or not item["term"]
+            or not isinstance(item.get("code"), str)
+            or not item["code"]
+        ):
+            raise ValueError("Final terminology audit contains a blocking or malformed finding")
+    if (status == "CHECKED") != (len(findings) == 0):
+        raise ValueError("Final terminology audit status disagrees with findings list")
+    notes = list(findings)
+    return {
+        "path": str(audit_path),
+        "sha256": digest,
+        "status": status,
+        "blocking_count": 0,
+        "note_count": len(notes),
+        "notes": notes,
+    }
+
+
+def validate_recorded_term_audit(checks, expected):
+    """Unconditionally require review-checks.json to contain a complete document_term_audit block."""
+    if "document_term_audit" not in checks:
+        raise ValueError("Independent readback is missing the document_term_audit check")
+    recorded = checks["document_term_audit"]
+    if not isinstance(recorded, dict):
+        raise ValueError("Independent readback has a malformed document_term_audit check")
+    missing = TERM_AUDIT_CHECK_FIELDS - recorded.keys()
+    if missing:
+        raise ValueError(
+            "Independent readback document_term_audit check is missing required fields: "
+            + ", ".join(sorted(missing))
+        )
+    if (
+        not isinstance(recorded["path"], str)
+        or not recorded["path"]
+        or Path(recorded["path"]) != Path(expected["path"])
+        or recorded["sha256"] != expected["sha256"]
+        or recorded["status"] != expected["status"]
+        or type(recorded["blocking_count"]) is not int
+        or recorded["blocking_count"] != 0
+        or type(recorded["note_count"]) is not int
+        or recorded["note_count"] != expected["note_count"]
+        or not isinstance(recorded["notes"], list)
+        or recorded["notes"] != expected["notes"]
+    ):
+        raise ValueError("Independent readback terminology audit record disagrees with document-term-audit.json")
+    return recorded
+
+
 def check_digest(folder):
     inputs = {name: hash_file(folder/name) for name in ("result.json", "endpoint.jsonl", "run-receipt.json")}
     for name in ("scope.json", "translation-plan.json", "reviewed.json"):
         if (path := folder/name).is_file():
             inputs[name] = hash_file(path)
+    layout = read_json(folder/"result.json",LIMIT)
+    finishing = validate_finishing_receipt(folder, layout)
+    inputs["finishing.json"] = finishing["digest"]
+    term_audit = validate_document_term_audit(folder, layout)
+    inputs["document-term-audit.json"] = term_audit["sha256"]
     return inputs
 
 
@@ -204,6 +343,25 @@ def reviewed_layout(folder, audit_id):
             raise ValueError(f"The {name} Job failed")
     checks = read_json(audit/"review-checks.json", LIMIT)
     layout = read_json(folder/"result.json", LIMIT)
+    finishing = validate_finishing_receipt(folder, layout)
+    term_audit = validate_document_term_audit(folder, layout)
+    wrap = checks.get("identifier_wrap")
+    if not isinstance(wrap, dict):
+        raise ValueError("Independent readback is missing the identifier wrap check")
+    if "repairs" not in wrap or "skipped" not in wrap or not isinstance(wrap["repairs"], list) or not isinstance(wrap["skipped"], list):
+        raise ValueError("Independent readback has a malformed identifier wrap check")
+    if wrap["skipped"] != finishing["skipped"] or wrap["repairs"] != finishing["repairs"]:
+        raise ValueError("Independent readback identifier wrap record disagrees with finishing.json")
+    if wrap["skipped"]:
+        details = "; ".join(
+            f"page {item.get('page')} {item.get('identifiers')} ({item.get('reason')})"
+            if isinstance(item, dict) else str(item)
+            for item in wrap["skipped"]
+        )
+        raise ValueError(f"Readback recorded unrepairable split technical identifiers requiring review: {details}")
+    if wrap.get("status") != "CLEAN":
+        raise ValueError("Independent readback identifier wrap status is not CLEAN")
+    validate_recorded_term_audit(checks, term_audit)
     if (any(job["resource_mode"] != layout["resource_mode"] for job in jobs)
             or checks["resource_mode"] != layout["resource_mode"]):
         raise ValueError("The layout and Job receipts use different resource modes")

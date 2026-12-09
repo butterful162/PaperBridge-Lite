@@ -25,7 +25,8 @@ sys.path[:0] = [str(LITE), str(PROJECT)]
 from setup_local import discover_poppler, verify_layout_assets
 from diagnostics import atomic_json, failure_lines
 from delivery import (bind_readback, check_digest, export_reviewed, inspect_destination, ordinary,
-                      reviewed_layout, validate_run_id)
+                      reviewed_layout, validate_document_term_audit, validate_recorded_term_audit,
+                      validate_run_id)
 from paperbridge.daily.resources import DEFAULT, LOW_MEMORY, RESOURCE_MODES, GIB, available, budget, supervise
 from run import sha
 
@@ -104,12 +105,20 @@ def independent_check(folder, expected_resource=None):
 
 def announce_review(folder, audit):
     layout = read(folder/"result.json")
-    print(f"Readback ID: {audit.name}")
-    print("REVIEW_TARGETS " + json.dumps({
+    payload = {
         "run_id": folder.name, "readback_id": audit.name, "source": layout["source"],
         "source_sha256": layout["source_sha256"], "files": layout["files"],
         "checks": str(audit/"review-checks.json"),
-    }, ensure_ascii=True), flush=True)
+    }
+    term_audit = validate_document_term_audit(folder, layout)
+    checks = read(audit/"review-checks.json")
+    validate_recorded_term_audit(checks, term_audit)
+    binding = read(audit/"readback-binding.json")
+    if binding.get("inputs", {}).get("document-term-audit.json") != term_audit["sha256"]:
+        raise ValueError("The final terminology audit is not bound to this readback")
+    payload["document_term_audit"] = term_audit
+    print(f"Readback ID: {audit.name}")
+    print("REVIEW_TARGETS " + json.dumps(payload, ensure_ascii=True), flush=True)
 
 
 def protected_output_roots():

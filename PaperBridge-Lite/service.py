@@ -11,9 +11,10 @@ import sqlite3
 import threading
 
 from adapter import AdapterError, Config, Protector, TranslationRequest
+from candidate_layout import code_words
 from translation_quality import ENGLISH_DATE, MONTHS, TranslationPolicy
 
-POLICY_VERSION = "lite-academic-review-2"
+POLICY_VERSION = "lite-academic-review-3"
 DOCUMENT_OUTPUT_REVISION = "document-output-4"
 PROTOCOL_VERSION = "babeldoc-openai-v1"
 WORD = re.compile(r"[A-Za-z0-9]+(?:[-.'’][A-Za-z0-9]+)*")
@@ -82,6 +83,9 @@ class LitePolicy(TranslationPolicy):
     def __init__(self, instructions_path, glossary_path):
         super().__init__(instructions_path, glossary_path)
         self.document_terms = None
+        self.wire_identifiers = {}
+        self.wire_spacing = {}
+        self.caption_literals = {}
         families = set()
         for entry in self.entries:
             if entry.get("mode") == "preserve":
@@ -120,33 +124,62 @@ class LitePolicy(TranslationPolicy):
         parts.append(normalize(text[start:]))
         return "".join(parts)
 
+    def spacing_patterns(self):
+        """Return (tracked_patterns, embedded_pattern) used to detect source-PDF-proven degluing."""
+        tracked = [(entry["source"], pattern) for entry, pattern in zip(self.entries, self.patterns)
+                   if entry.get("mode") == "preserve"]
+        extended_metrics = re.compile(
+            r"(?<![A-Za-z0-9_])(?:mAP|AP(?:[0-9]+|[SML])?|AR(?:[0-9]+|[SML])?|FPS|(?:[GMTKk])?FLOP[sS])(?![A-Za-z0-9_])"
+        )
+        tracked.append(("metrics", extended_metrics))
+        embed_alts = [r"mAP", r"AP(?:[0-9]+|[SML])?", r"AR(?:[0-9]+|[SML])?", r"FPS", r"(?:[GMTKk])?FLOP[sS]"]
+        for entry in self.entries:
+            if entry.get("mode") == "preserve":
+                for term in (entry["source"], *entry.get("aliases", [])):
+                    embed_alts.append(re.escape(term))
+        if self.model:
+            tracked.append(("model_families", self.model))
+            embed_alts.append(self.model.pattern.replace("(?<![A-Za-z0-9_])", "").replace("(?![A-Za-z0-9_])", ""))
+        return tracked, re.compile("(?:" + "|".join(embed_alts) + ")")
+
+    def source_with_spacing(self, source):
+        entries = self.wire_spacing.get(source)
+        if not entries:
+            return source
+        from candidate_layout import apply_wire_spacing
+
+        return apply_wire_spacing(source, entries, MARKERS.pattern)
+
     def identifiers_match(self, source, target):
         return not self.identifier_differences(source, target)
 
     def identifier_differences(self, source, target):
-        literals = {}
+        code_difference = self.code_difference(source,target)
+        literals = {"code_identifiers":code_difference} if code_difference else {}
+        comparison_source = self.source_with_spacing(source)
         if self.document_terms is not None:
             from candidate_layout import explicit_literal_differences, identifier_source, prose_view
 
-            literals = explicit_literal_differences(source,target,MARKERS.pattern)
-            source = identifier_source(source,MARKERS.pattern)
-            source,target = (prose_view(text,MARKERS.pattern,self.model_spacing) for text in (source,target))
+            literals.update(explicit_literal_differences(source,target,MARKERS.pattern))
+            comparison_source = identifier_source(comparison_source,MARKERS.pattern)
+            comparison_source,target = (prose_view(text,MARKERS.pattern,self.model_spacing)
+                                        for text in (comparison_source,target))
         else:
-            source,target = self.model_spacing(source),self.model_spacing(target)
+            comparison_source,target = self.model_spacing(comparison_source),self.model_spacing(target)
         pairs = [(entry["source"], pattern) for entry, pattern in zip(self.entries, self.patterns)
                  if entry.get("mode") == "preserve"]
         pairs.append(("metrics", self.metric))
         if self.model:
             pairs.append(("model_families", self.model))
-        differences = {name: {"source": pattern.findall(source), "target": pattern.findall(target)}
+        differences = {name: {"source": pattern.findall(comparison_source), "target": pattern.findall(target)}
                        for name, pattern in pairs
-                       if Counter(pattern.findall(source)) != Counter(pattern.findall(target))}
+                       if Counter(pattern.findall(comparison_source)) != Counter(pattern.findall(target))}
         if literals:
             differences["source_literals"] = literals
         return differences
 
     def recommendations(self, texts, messages):
-        terms = super().recommendations([self.model_spacing(text) for text in texts], messages)
+        terms = super().recommendations([self.model_spacing(self.source_with_spacing(text)) for text in texts], messages)
         if not self.document_terms:
             return terms
         selected = self.document_terms.recommendations(texts)
@@ -154,9 +187,17 @@ class LitePolicy(TranslationPolicy):
         return [term for term in terms if term['source'] not in selected_sources]+selected
 
     def bind_document_terms(self, record, logical):
+        from candidate_layout import validate_wire_spacing_entries
         from document_terms import DocumentTerms
 
         self.document_terms = DocumentTerms(record,logical)
+        self.wire_identifiers = record.get('wire_identifiers',{})
+        raw_spacing = record.get('wire_spacing',{})
+        self.wire_spacing = {
+            src: validate_wire_spacing_entries(src, entries)
+            for src, entries in raw_spacing.items()
+        }
+        self.caption_literals = record.get('caption_literals',{})
         self.fingerprint = fingerprint([self.fingerprint,DOCUMENT_OUTPUT_REVISION,record])
         self.instructions += ('\n论文术语约束只用于 constraint_units 指定的 source_texts 下标（从 0 起）。'
                               '同一概念优先沿用推荐译法。遇到不同义项、合理同义表达或槽边界时，以源文语义为准。'
@@ -165,8 +206,26 @@ class LitePolicy(TranslationPolicy):
                               '引用或公式标记外只加一枚必要标点。')
         return self
 
+    def code_pattern(self, source):
+        names = {*self.wire_identifiers.get(source,()),*self.caption_literals.get(source,()),
+                 *(m[0] for m in code_words(source))}
+        if not names:
+            return None
+        choices = '|'.join(map(re.escape,sorted(names,key=lambda name:(-len(name),name))))
+        return re.compile(rf'(?<![A-Za-z0-9_])(?:{choices})(?![A-Za-z0-9_])')
+
+    def code_difference(self, source, target):
+        pattern = self.code_pattern(source)
+        if pattern:
+            expected, observed = pattern.findall(source),pattern.findall(target)
+            if expected!=observed:
+                return {"source":expected,"target":observed}
+        return None
+
     def term_findings(self, source, target):
-        return self.document_terms.findings(source,target) if self.document_terms else []
+        if not self.document_terms:
+            return []
+        return self.document_terms.findings(source, target, comparison_source=self.source_with_spacing(source))
 
     def validate_reviewed_terms(self, source, target):
         findings = [item for item in self.term_findings(source,target) if item['blocking']]
@@ -399,17 +458,33 @@ class CodexCandidates:
                                               "draft": drafts.get(source)}
                             if error.code == "document_term_review":
                                 errors[source]["document_terms"] = self.policy.term_findings(source,target)
+                            if differences:
+                                errors[source]["identifier_differences"] = differences
                             detail = {"stage": stage, "source": source, "key": keys[source],
                                       "validation_error": error.code, "repair": bool(feedback)}
                             if notes:
                                 detail['layout_notes'] = sorted(notes)
-                            if 'source_literals' in differences:
+                            if differences:
                                 detail.update(candidate_before_normalization=original_target,identifier_differences=differences)
                             if feedback:
                                 detail.update(candidate=target if target is not None else output,
                                               protected_values=list(protection.values.values()),
                                               identifier_differences=differences)
                             self.record(detail)
+                            if error.code in ("identifier_mismatch", "document_term_review"):
+                                diag = {
+                                    "stage": stage, "repair": bool(feedback), "key": keys[source],
+                                    "reason": error.code, "source": source,
+                                    "candidate": target if target is not None else output,
+                                    "identifier_differences": differences,
+                                }
+                                if error.code == "document_term_review":
+                                    diag["document_terms"] = errors[source].get("document_terms", [])
+                                spacing_used = getattr(self.policy, "wire_spacing", {}).get(source)
+                                if spacing_used:
+                                    diag["wire_spacing_applied"] = spacing_used
+                                with self.audit.with_name("identifier-rejections.jsonl").open("a", encoding="utf-8") as log:
+                                    log.write(json.dumps(diag, ensure_ascii=False) + "\n")
                             if feedback:
                                 with db:
                                     db.execute("INSERT OR REPLACE INTO rejected VALUES (?,?,?)",

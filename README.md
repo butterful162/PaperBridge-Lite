@@ -1,8 +1,10 @@
-# PaperBridge-Lite v0.1.0-beta.2 (RC_TEST_ONLY)
+# PaperBridge-Lite v0.1.0-beta.3 (RC_TEST_ONLY)
 
-PaperBridge-Lite is an experimental, Agent-assisted tool for translating English research PDFs into Chinese. It writes a Chinese PDF and a side-by-side English–Chinese PDF. This Beta was tested on Windows x64 with CPython 3.12.10. It uses the official Sign in with ChatGPT preview and the eligible usage of your own subscription. The CLI requires neither a Codex installation nor a separate API key.
+PaperBridge-Lite is an experimental, Agent-assisted tool for translating English research PDFs into Chinese. It writes a Chinese PDF and a side-by-side English–Chinese PDF. Offline regression ran on Windows x64 with CPython 3.12.10. It uses the official Sign in with ChatGPT preview and the eligible usage of your own subscription. The CLI requires neither a Codex installation nor a separate API key.
 
-One 18-page paper reached L1 in the SIWC Beta after four local candidate reviews and three drawing-position corrections. The three earlier paper deliveries used the separate personal build. Tests and release files contain synthetic material only. Review each paper’s result before treating it as a reading copy.
+The beta.3 update improves figure and table isolation, nearby captions, reference-section detection, and technical identifiers. Independent readback binds the layout and terminology receipts and exposes advisory terminology findings for review. Unresolved identifier-wrap records block verified export. Install alongside beta.2 and keep older tasks with the version that created them. [Changelog](CHANGELOG.md) · [Recovery](RECOVERY.md)
+
+The earlier SIWC beta's paper acceptance remains historical. This release candidate was checked offline using synthetic fixtures. Review each paper’s result before treating it as a reading copy.
 
 ## Install on Windows x64
 
