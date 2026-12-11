@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.1.0-beta.4 — Windows x64 release candidate
+
+- Add opt-in lossless PDF size optimization for new SIWC translations and offline demos. Default layout and continuation retain their existing behavior.
+- Require exact image pixels across three renderers at three resolutions, stable native glyphs and extraction, and equivalent document structure and diagnostics.
+- Refuse unsupported indirect PDF structures and ambiguous content escapes. Keep the original layout when any gate fails.
+- Bind per-format optimization receipts and results to the sealed task and independent readback.
+
+新增可选的 PDF 无损体积优化，新建翻译或离线样张可显式开启。默认排版与续接沿用原有行为。三种渲染器各三档均须零像素差，同时校验字形、文本、图像、结构和解析诊断。遇到不能证明安全的 PDF 对象或转义时保留压缩前排版。双格式回执和结果绑定封存任务及独立回读。
+
 ## v0.1.0-beta.3 — Windows x64 prerelease
 
 - Recover low-confidence native figure and table detections when corroborated by source content. Fail closed on unresolved protection gaps.

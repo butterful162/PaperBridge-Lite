@@ -219,8 +219,9 @@ class ChainEntryTests(unittest.TestCase):
                                reviewed_continuation=None,continue_from=parent,offline_only=offline,
                                collect_plan=False,reasoning_effort=effort)
 
-    def invoke(self, name, *, parent=None, effort=None, offline=False):
+    def invoke(self, name, *, parent=None, effort=None, offline=False, optimize=False):
         args = self.args(name,parent=parent,effort=effort,offline=offline)
+        args.optimize_pdf = optimize
         transcript = io.StringIO()
         terminal = Mock()
         terminal.isatty.return_value = True
@@ -246,7 +247,8 @@ class ChainEntryTests(unittest.TestCase):
             return ()
 
         def layout(source, profile, folder, pages, accent, live, repairs, continuation, collect,
-                   subscription, regions, resource, *, recovery):
+                   subscription, regions, resource, *, recovery, optimize_pdf=False):
+            self.assertEqual(optimize_pdf, optimize)
             return live_candidates(source,folder,source,"1","",None,None,[],repairs,
                                    subscription=subscription,scope={"regions":{}},recovery=recovery)
 
@@ -341,6 +343,27 @@ class ChainEntryTests(unittest.TestCase):
         self.changes = {}
         self.assertEqual(self.invoke("local",parent="child",offline=True)[0],0)
         self.assertEqual(len(self.sessions.requests),4)
+
+    def test_siwc_pdf_optimization_is_sealed_and_continuation_uses_default(self):
+        from pdf_optimization_receipt import ALGORITHM
+
+        code,text = self.invoke("root", optimize=True)
+        self.assertEqual(code, 2)
+        self.assertIn("Verified lossless PDF size optimization requested", text)
+        self.assertIn("to approve this operation", text)
+        root = read_json(self.runtime/"work/root/chain.json")
+        self.assertEqual(root["config"]["pdf_optimization"], ALGORITHM)
+        self.assertEqual(self.invoke("child", parent="root")[0], 0)
+        child = read_json(self.runtime/"work/child/chain.json")
+        self.assertNotIn("pdf_optimization", child["config"])
+
+    def test_siwc_worker_cannot_change_pdf_optimization_before_dispatch(self):
+        for opts, drift, name in ((True, False, "remove-opt-in"), (False, True, "add-opt-in")):
+            with self.subTest(opts=opts):
+                self.changes = {"argv": {"optimize_pdf": drift}}
+                with self.assertRaisesRegex(ValueError, "worker configuration"):
+                    self.invoke(name, optimize=opts)
+        self.assertFalse(self.sessions.requests)
 
     def test_low_and_high_drift_never_dispatches(self):
         for desired, altered, name in (("low","high","low-drift"),("high","low","high-drift")):

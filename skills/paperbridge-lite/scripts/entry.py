@@ -199,6 +199,9 @@ def main():
         mode = modes.add_parser(name)
         resource_flag(mode)
         mode.add_argument("source", type=Path)
+        if name in ("translate", "demo"):
+            mode.add_argument("--optimize-pdf", action="store_true",
+                              help="try verified lossless size optimization after layout")
         if name == "resume":
             mode.add_argument("reviewed_continuation", type=Path)
         if name == "translate":
@@ -282,6 +285,8 @@ def main():
     command = [str(PYTHON), "-X", "utf8", "-B", str(LITE/"run.py"), str(source), "--run-id", run_id]
     if getattr(args,"low_memory",False):
         command.append("--low-memory")
+    if getattr(args,"optimize_pdf",False):
+        command.append("--optimize-pdf")
     if args.mode != "demo":
         command.append("--live")
     if args.mode == "plan":

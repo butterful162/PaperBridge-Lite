@@ -23,6 +23,11 @@ OpenAI's applicable terms and privacy policy govern submitted content.
 [OpenAI privacy policy](https://openai.com/policies/privacy-policy/) ·
 [Sign in with ChatGPT terms](https://openai.com/policies/sign-in-with-chatgpt-terms/)
 
+The optional PDF optimization processes the new layout on this computer using
+local PDF libraries and Poppler. Its layout receipt records file digests,
+the per-format result and fallback reasons. It adds no network request to
+the translation and review flow.
+
 Drafts, reviewed translations, evidence logs and resulting PDFs can contain
 paper text and stay in the local Beta work and cache directories. Delete the
 relevant local task or cache when you no longer need it. The account registration,
@@ -47,6 +52,9 @@ the application in ChatGPT Settings. Its usage is visible in
 或上下文、命中术语，以及审阅需要的初译或修订反馈。翻译后端不上传原 PDF、
 本机路径或文件哈希。独立合成探针只发送显示的固定句子。用户应先核实自己有权
 向后端提交该文。请求使用官方 Responses 端点并设定 store=false、stream=true。
+
+可选 PDF 优化在本机使用 PDF 库和 Poppler 处理新排版。排版回执记录文件哈希、
+双格式结果和回退原因。优化步骤不会增加翻译或审核的网络请求。
 
 译文、抽取文本、证据和 PDF 存在本地 Beta 任务目录或缓存，用户可按需删除。
 账户注册、身份及令牌由当前 Windows 用户的 DPAPI 加密，存于

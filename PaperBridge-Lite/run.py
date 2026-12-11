@@ -24,6 +24,7 @@ from adapter import AdapterError, LocalServer, child_environment
 from diagnostics import atomic_json, write_failure
 from document_terms import REVISION as DOCUMENT_TERM_REVISION, SCHEMA as DOCUMENT_TERM_SCHEMA, source_bound
 from paperbridge.daily.resources import DEFAULT, LOW_MEMORY, MODE_ENV, budget, supervise
+from pdf_optimization_receipt import ALGORITHM as PDF_OPTIMIZATION
 from service import CodexCandidates, LitePolicy, MARKERS, Service, fingerprint, normalized, validate
 
 
@@ -444,7 +445,7 @@ def live_candidates(source, folder, working, pages, accent, api, layout, replace
 
 
 def run(source, profile, folder, probe_pages=None, accent=None, live=False, repairs=(), continuation=None,
-        collect_plan=False, subscription=None, bound_regions=(), resource=DEFAULT, *,recovery=None):
+        collect_plan=False, subscription=None, bound_regions=(), resource=DEFAULT, *,recovery=None,optimize_pdf=False):
     import pymupdf
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
@@ -564,7 +565,8 @@ def run(source, profile, folder, probe_pages=None, accent=None, live=False, repa
         outputs = tuple(output / f"{source.stem}{separator}{kind}.pdf" for kind in ("zh", "en-zh"))
         finish(paths[0], source, plans, whole, outputs, folder, refusals,
                live=live, lines=replacements, candidates=all_translations,
-               native_regions=reviewed_native_regions(scope))
+               native_regions=reviewed_native_regions(scope),
+               **({"lossless_resource": resource} if optimize_pdf else {}))
     else:
         outputs = []
         for kind, path in zip(("zh", "en-zh"), paths, strict=True):
@@ -585,6 +587,8 @@ def run(source, profile, folder, probe_pages=None, accent=None, live=False, repa
         "transform": ("ChatGPT-plan translation and review" if subscription else
                       "source-bound offline review" if live else "deterministic CJK substitution"),
     }
+    if optimize_pdf:
+        result["task_options"]["pdf_optimization"] = PDF_OPTIMIZATION
     if not probe_pages:
         result["layout_receipt_schema"] = 2
         result["finishing_sha256"] = sha(folder / "finishing.json")
@@ -620,6 +624,8 @@ def main():
     parser.add_argument("--collect-plan", action="store_true",
                         help="enumerate the live translation plan without calling a model or publishing a PDF")
     parser.add_argument("--low-memory", action="store_true", help="opt into the experimental low-memory budgets")
+    parser.add_argument("--optimize-pdf", action="store_true",
+                        help="try verified lossless size optimization after layout")
     parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     with ExitStack() as stack:
@@ -639,6 +645,9 @@ def execute(args,parser,stack):
     if args.live and (args.probe_pages or args.profile):
         parser.error("A live run uses all pages and automatic scope")
     online = args.live and not (args.collect_plan or args.reviewed_continuation or args.continue_from)
+    optimize_pdf = getattr(args, "optimize_pdf", False)
+    if optimize_pdf and (args.probe_pages or args.collect_plan or args.continue_from or args.reviewed_continuation):
+        parser.error("--optimize-pdf is available for a new SIWC translation or a demo")
     requested_effort = getattr(args,"reasoning_effort",None)
     if requested_effort is not None and not online:
         parser.error("--reasoning-effort is only allowed for a new subscription translation")
@@ -678,6 +687,8 @@ def execute(args,parser,stack):
         stack.enter_context(exclusive(folder/".worker.lock",create=False))
         task_identity = chain.worker_identity(folder)
         config = task_identity["config"]
+        if config.get("pdf_optimization") != (PDF_OPTIMIZATION if optimize_pdf else None):
+            parser.error("PDF optimization option differs from the supervised task")
         index = chain.verify(active=folder.resolve()) if args.continue_from else read_json(chain.index,LIMIT)
         ancestors = [node["run_id"] for node in index["nodes"][:-1]]
         prior_usage = combined(HERE/"work",ancestors)
@@ -691,6 +702,7 @@ def execute(args,parser,stack):
         index = stack.enter_context(chain.locked())
         parent = chain.head(index,args.continue_from)
         config = dict(parent["identity"]["config"])
+        config.pop("pdf_optimization", None)
         if sha(source)!=config["cache_identity"]["source_sha256"]:
             raise ValueError("Recovery original SHA-256 changed")
         policy = translation_policy(*recovery_document_terms(chain,index,config))
@@ -764,6 +776,8 @@ def execute(args,parser,stack):
                 production_effort(model,effort)
             if disclosure and effort is not None:
                 disclosure["reasoning_effort"] = effort
+            if optimize_pdf:
+                print("Verified lossless PDF size optimization requested for local layout.")
             approval = request_approval(sessions,model,sha(source),args.run_id,str(source),
                                         recovery=disclosure,setup=not bool(args.continue_from),
                                         reasoning_effort=effort)
@@ -772,6 +786,20 @@ def execute(args,parser,stack):
                           "source_path":str(source),"resource_mode":resource.name,
                           "repairs":repairs,"bound_regions":bound_regions,"online":True,
                           "wire_order_schema":WIRE_ORDER_SCHEMA,"document_term_schema":DOCUMENT_TERM_SCHEMA}
+                if optimize_pdf:
+                    config["pdf_optimization"] = PDF_OPTIMIZATION
+    if not (online or args.continue_from) and (optimize_pdf or
+                                               args.worker and (folder/"chain.json").exists()):
+        chain = Chain(HERE/"work",args.run_id)
+        config = {"cache_identity":{"source_sha256":sha(source)},"source_path":str(source),
+                  "resource_mode":resource.name,"repairs":[],"bound_regions":[],"online":False,
+                  "pdf_optimization":PDF_OPTIMIZATION}
+        if args.worker:
+            stack.enter_context(exclusive(folder/".worker.lock",create=False))
+            if not optimize_pdf or chain.worker_identity(folder)["config"] != config:
+                parser.error("PDF optimization option differs from the supervised task")
+        else:
+            stack.enter_context(chain.locked(create=True))
     if args.worker and recovery:
         snapshot_dir = folder/"approved-source"
         snapshot_dir.mkdir()
@@ -787,7 +815,8 @@ def execute(args,parser,stack):
         multiprocessing.set_executable(str(Path(sys.executable).with_name("pythonw.exe")))
         try:
             run(source, profile, folder, args.probe_pages, args.accent_pattern, args.live, repairs, continuation,
-                args.collect_plan, subscription, bound_regions, resource,recovery=recovery)
+                args.collect_plan, subscription, bound_regions, resource,recovery=recovery,
+                **({"optimize_pdf": True} if optimize_pdf else {}))
         except (Exception,KeyboardInterrupt) as error:
             if args.live and not (folder/"error-summary.json").is_file():
                 detail = getattr(error,"diagnostic",{})

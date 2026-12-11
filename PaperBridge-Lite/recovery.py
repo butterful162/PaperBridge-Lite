@@ -90,7 +90,7 @@ class Chain:
             else:
                 yield self.verify()
 
-    def verify(self, *, active=None):
+    def verify(self, *, active=None, sealed_run=None):
         index = read_json(self.index,LIMIT)
         nodes = index["nodes"]
         if (index["schema"]!=1 or index["root_run_id"]!=self.root or not nodes
@@ -113,6 +113,8 @@ class Chain:
                 if identity["config"].get(key)!=baseline.get(key):
                     raise WireOrderError("Recovery planning format changed in the chain")
             if node["seal"] is None:
+                if sealed_run is not None:
+                    raise ValueError("Layout task has no completed recovery seal")
                 if node is not nodes[-1]:
                     raise ValueError("Unfinished node has an illegal child")
                 if active is not None and path==active:
@@ -123,7 +125,11 @@ class Chain:
                     atomic_json(self.index,index)
             elif node["seal"] != seal(path):
                 raise ValueError("Immutable task evidence changed")
+            if node["run_id"] == sealed_run:
+                return node
             previous = node
+        if sealed_run is not None:
+            raise ValueError("Layout task is missing from the sealed recovery chain")
         return index
 
     def begin(self, folder, config, index=None):

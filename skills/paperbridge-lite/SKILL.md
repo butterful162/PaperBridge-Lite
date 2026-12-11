@@ -5,6 +5,10 @@ description: Translate a selected academic PDF to Chinese and left-English/right
 
 # PaperBridge-Lite Beta workflow
 
+Lossless PDF size optimization is off by default. Add `--optimize-pdf` to a new `translate` command only when the user explicitly asks for this option. Keep native SEND and independent readback. Each format must pass exact pixel and structure checks. Fallback reasons are recorded in `finishing.json`. For a local synthetic sample, use `demo --optimize-pdf`.
+
+PDF 无损体积优化默认关闭。只有用户明确要求为本篇译文进行无损体积优化时，在新建 `translate` 命令追加 `--optimize-pdf`。保持原生 SEND 和独立回读流程。双格式分别接受像素与结构校验，回退原因记录在 `finishing.json`。离线样张可用 `demo --optimize-pdf`。
+
 Use the installation's `local.json` and its own `.venv/Scripts/python.exe` to call `scripts/entry.py`. Identify the selected original PDF, any requested model and effort, and any destination. Preserve path quoting. Check local runtime prerequisites, source scope when needed, and destination safety. If verification fails, stop before asking for SEND and report the concrete blocker.
 
 Run `translate ORIGINAL.pdf` with the user's explicit `--model`, `--reasoning-effort`, and `--output-dir` options as supplied. Map “GPT-6.2 Sol” to `gpt-6.2-sol` and explicit “High” or “高” to `--reasoning-effort high`. Low and High are qualified only for that model on the official SIWC route when the account's actual catalog includes the model. Omitted settings preserve model preference and service defaults. Stop on unsupported choices without silently changing them.

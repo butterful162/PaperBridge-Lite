@@ -1,5 +1,11 @@
 # Review and recover a task / 复核与恢复
 
+## Optional PDF optimization / 可选 PDF 优化
+
+New `translate --optimize-pdf` runs bind the option in their supervised SIWC task configuration. Independent readback checks the sealed configuration and both format receipts. A format that falls back keeps its pre-optimization PDF. `continue` creates a new task on the existing layout path. Use the original installation to continue or re-export an earlier prerelease's task.
+
+新建 `translate --optimize-pdf` 任务将选项封存到受监督的 SIWC 配置中。独立回读核对已封存配置和双格式回执。单侧回退保留该侧的压缩前文件。`continue` 创建的新任务沿用既有排版路径。旧预发布版的任务请使用原安装续接或重导。
+
 ## Reviewed original regions / 原文区域保护
 
 `--protect-regions` applies to `plan`, `translate`, and `resume`. It can resolve a reported isolation refusal for a **figure**, **table**, or **bibliography** when the Agent or reader can identify a tighter native boundary. Start with the existing `scope.json` and a rendered original. Confirm a matching source refusal for the boundary-refinement format below.

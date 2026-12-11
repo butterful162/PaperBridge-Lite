@@ -1,10 +1,10 @@
-# PaperBridge-Lite v0.1.0-beta.3 (RC_TEST_ONLY)
+# PaperBridge-Lite v0.1.0-beta.4 (RC_TEST_ONLY)
 
 PaperBridge-Lite is an experimental, Agent-assisted tool for translating English research PDFs into Chinese. It writes a Chinese PDF and a side-by-side English–Chinese PDF. Offline regression ran on Windows x64 with CPython 3.12.10. It uses the official Sign in with ChatGPT preview and the eligible usage of your own subscription. The CLI requires neither a Codex installation nor a separate API key.
 
-The beta.3 update improves figure and table isolation, nearby captions, reference-section detection, and technical identifiers. Independent readback binds the layout and terminology receipts and exposes advisory terminology findings for review. Unresolved identifier-wrap records block verified export. Install alongside beta.2 and keep older tasks with the version that created them. [Changelog](CHANGELOG.md) · [Recovery](RECOVERY.md)
+The beta.3 update improves figure and table isolation, nearby captions, reference-section detection, and technical identifiers. Independent readback binds the layout and terminology receipts and exposes advisory terminology findings for review. Unresolved identifier-wrap records block verified export. Install this candidate alongside beta.3 and keep older tasks with the version that created them. [Changelog](CHANGELOG.md) · [Recovery](RECOVERY.md)
 
-The earlier SIWC beta's paper acceptance remains historical. This release candidate was checked offline using synthetic fixtures. Review each paper’s result before treating it as a reading copy.
+This release candidate was checked offline using synthetic fixtures and existing layouts from real papers. The earlier SIWC beta's translation acceptance remains historical. Review each paper’s result before treating it as a reading copy.
 
 ## Install on Windows x64
 
@@ -44,9 +44,17 @@ Use a fresh run ID for every attempt. An accepted layout writes the two PDFs und
 
 `sign-in --profile PROFILE` reauthorizes a saved registration shown by `accounts`. `sign-out` attempts remote revocation for the active registration and removes local tokens. Use `sign-out --profile PROFILE` for another saved registration. If remote revocation is unconfirmed, disconnect the app in ChatGPT Settings. Billing uses the connected account’s eligible plan only. The Beta has no paid API fallback. [Usage](https://chatgpt.com/settings/usage)
 
+## Optional lossless PDF size optimization
+
+The option is off by default. For a new translation, add `--optimize-pdf` to the usual `translate` command. With the optional Skill, explicitly request lossless size optimization for the paper. The common SIWC consent and SEND flow still applies. For an offline synthetic test, use `demo --optimize-pdf`. Recovery with `continue` uses the existing layout path.
+
+The three Windows Poppler executables `pdftoppm.exe`, `pdftocairo.exe` and `pdftotext.exe` must be available in the same bin directory for optimization. Each format is verified independently against its new, pre-compression layout. PyMuPDF, Poppler Cairo and Poppler Splash must match every pixel at 72, 144 and 216 DPI. The checks also cover native glyph identities, extracted and searchable text, encoded and decoded images, document structure and parser diagnostics. Each side keeps its original layout if the candidate fails a gate, the resources are unavailable or there is no saving. Independent readback binds the selected output and layout receipts.
+
+Multiple rendering passes can add substantial time. Savings vary with input and are measured against the new layout before compression. The existing compact path may produce a smaller file. Unused glyphs may be removed, so the available glyph set for subsequent PDF editing can be smaller. The option applies to new layouts. [Measurements and validation limits](RELEASE_NOTES.md)
+
 ## Delivery levels and known limitations
 
-For an upgrade, extract into a new directory and keep the beta.1 installation and its tasks intact. Install independently and use a separate Skill root for validation. Switch back to the original entry to roll back. After moving tools or installation files, rerun doctor. An invalid explicit Poppler path must be corrected. A stale older record can fall back to a validated PATH candidate and reports that choice. Recreate a relocated venv with the installer if its Python launcher no longer works.
+For an upgrade, extract into a new directory and keep the beta.3 installation and its tasks intact. Install independently and use a separate Skill root for validation. Switch back to the original entry to roll back. After moving tools or installation files, rerun doctor. An invalid explicit Poppler path must be corrected. A stale older record can fall back to a validated PATH candidate and reports that choice. Recreate a relocated venv with the installer if its Python launcher no longer works.
 
 - **L1** Complete Chinese prose and external captions, with original formulas, figure/table interiors and bibliography preserved. Review both actual PDFs before accepting.
 - **L2** After explicit approval, an Agent may retain a specific difficult source passage as native drawing and provide its complete Chinese translation and location in a note. This is a manual, task-specific option.

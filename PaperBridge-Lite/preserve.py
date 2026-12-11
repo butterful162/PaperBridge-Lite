@@ -2654,7 +2654,13 @@ def reviewed_native_regions(scope):
     return recovered + tables
 
 
-def compact(path):
+def compact(path, *, lossless_context=None):
+    if lossless_context is not None:
+        from pdf_lossless import compact_verified
+
+        folder, resource, format_name, boxes = lossless_context
+        return compact_verified(path, native_boxes=boxes, folder=folder,
+                                resource=resource, format_name=format_name)
     candidate=path.with_suffix(".compact.pdf")
     size=path.stat().st_size
     try:
@@ -2677,7 +2683,7 @@ def compact(path):
 
 
 def finish(translated, source, plans, whole, outputs, folder, refusals, *, live=False,
-           lines=(), candidates=None, native_regions=()):
+           lines=(), candidates=None, native_regions=(), lossless_resource=None):
     temp=folder/"protected-mono.pdf"
     font_dir = Path(__file__).resolve().parent/"home/.cache/babeldoc/fonts"
     shared_scanlines = {
@@ -2737,7 +2743,18 @@ def finish(translated, source, plans, whole, outputs, folder, refusals, *, live=
         zh.save(outputs[0],garbage=4,deflate=True)
         for name,path,sides in (("mono",outputs[0],("mono",)),
                                 ("dual",outputs[1],("left","right"))):
-            compression=compact(path)
+            if lossless_resource is None:
+                compression=compact(path)
+            else:
+                boxes = []
+                for row in native_regions:
+                    index = row["page"] - 1
+                    rect = pdf.Rect(row["rect"])
+                    boxes.append((index, rect))
+                    if name == "dual":
+                        width = original[index].rect.width
+                        boxes.append((index, rect + pdf.Rect(width, 0, width, 0)))
+                compression=compact(path,lossless_context=(folder,lossless_resource,name,boxes))
             proof=verify_restored(source,path,regions,whole,sides,bibliography)
             skipped={side:skip_counts(proof["skipped"],side) for side in sides}
             result[name]={"verified_links":len(proof["matches"]),

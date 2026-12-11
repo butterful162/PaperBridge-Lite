@@ -10,7 +10,8 @@ applicable notices and terms.
 | PDFMathTranslate-next 2.10.2 | AGPL v3. [Upstream distribution](https://pypi.org/project/pdf2zh-next/2.10.2/) |
 | PyMuPDF 1.28.2 and MuPDF | AGPL route. Artifex offers separate commercial terms. [License](https://pymupdf.readthedocs.io/en/latest/about.html#license-and-copyright) |
 | pypdf, NumPy, Pillow | BSD-3-Clause, NumPy's multiple wheel notices and MIT-CMU respectively. Notices ship with upstream wheels. |
-| Poppler | Installed independently with its DLLs and data. conda-forge lists GPL-2.0-or-later. [Project](https://poppler.freedesktop.org/) |
+| fontTools 4.63.0 | MIT. The pinned upstream wheel carries its license. Used locally to subset approved embedded TrueType programs. |
+| Poppler | Installed independently with its DLLs and data. Optional optimization uses pdftoppm, pdftocairo and pdftotext from the same distribution. conda-forge lists GPL-2.0-or-later. [Project](https://poppler.freedesktop.org/) |
 | cryptography 49.0.0 | Apache-2.0 or BSD-3-Clause. The pinned upstream wheel includes its own and bundled dependency notices. Used for signature verification and already included in the lock. [Upstream distribution](https://pypi.org/project/cryptography/49.0.0/) |
 | Fonts and CMaps | Official [BabelDOC asset path](https://github.com/funstory-ai/BabelDOC-Assets). Noto, Source Han, LXGW, Klee and MaruBuri have OFL notices in their source distributions. For GoNotoKurrent, verify the notice for the exact font. |
 | Layout weights | The BabelDOC 0.7.1 model is fetched during warmup. The [ONNX distribution](https://huggingface.co/wybxc/DocLayout-YOLO-DocStructBench-onnx) labels it Apache-2.0. The [DocLayout-YOLO code](https://github.com/opendatalab/DocLayout-YOLO) is AGPL v3. |

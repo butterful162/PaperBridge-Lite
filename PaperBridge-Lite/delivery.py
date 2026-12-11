@@ -13,7 +13,8 @@ from uuid import uuid4
 import pymupdf
 
 from diagnostics import atomic_json, read_json
-from recovery import LIMIT, exclusive, hash_file
+from pdf_optimization_receipt import ALGORITHM, validate_pdf_optimization
+from recovery import Chain, LIMIT, exclusive, hash_file
 
 
 def ordinary(path, *, directory=False):
@@ -169,6 +170,31 @@ TERM_AUDIT_REQUIRED_FIELDS = ("status", "findings", "unresolved_units", "candida
 TERM_AUDIT_CHECK_FIELDS = frozenset({"path", "sha256", "status", "blocking_count", "note_count", "notes"})
 
 
+def sealed_optimization(folder, layout):
+    # SIWC tasks use the existing recovery seal. An opt-in demo also has a
+    # local seal, but no subscription approval or account identity.
+    identity = folder/"chain.json"
+    root_index = Chain(folder.parent, folder.name).index
+    if not any(os.path.lexists(path) for path in (identity, root_index, folder/".worker.lock")):
+        return None, None
+    try:
+        node = Chain.locate(folder.parent, folder.name).verify(sealed_run=folder.name)
+        config = node["identity"]["config"]
+        if "pdf_optimization" not in config:
+            return None, None
+        job = read_json(folder/"run-receipt.json", LIMIT)
+        if (config["pdf_optimization"] != ALGORITHM or node["outcome"] != "layout_ready"
+                or not {"chain.json", "result.json", "run-receipt.json"} <= node["seal"].keys()
+                or config["cache_identity"]["source_sha256"] != layout.get("source_sha256")
+                or not config["resource_mode"] == layout.get("resource_mode") == job.get("resource_mode")
+                or job.get("exit_code") != 0 or job.get("error")
+                or job.get("members_after_root_exit") != [] or job.get("remaining_at_job_close") != []):
+            raise ValueError("PDF optimization disagrees with the sealed task or layout supervision")
+        return ALGORITHM, node["seal"]["chain.json"]
+    except (OSError, KeyError, TypeError, IndexError, AttributeError) as error:
+        raise ValueError("Invalid or missing sealed layout task configuration") from error
+
+
 def validate_finishing_receipt(folder, layout):
     """Strictly verify finishing.json, finishing_sha256, and explicit wrap lists."""
     digest = layout.get("finishing_sha256")
@@ -208,7 +234,9 @@ def validate_finishing_receipt(folder, layout):
             or not item["reason"]
         ):
             raise ValueError("Malformed skipped identifier wrap entry in finishing.json")
-    return {"digest": digest, "repairs": repairs, "skipped": skipped}
+    expected, chain_digest = sealed_optimization(folder, layout)
+    validate_pdf_optimization(finishing_data, layout, expected=expected)
+    return {"digest": digest, "repairs": repairs, "skipped": skipped, "optimization_chain": chain_digest}
 
 
 def validate_document_term_audit(folder, layout):
@@ -305,6 +333,8 @@ def check_digest(folder):
     layout = read_json(folder/"result.json",LIMIT)
     finishing = validate_finishing_receipt(folder, layout)
     inputs["finishing.json"] = finishing["digest"]
+    if finishing["optimization_chain"] is not None:
+        inputs["chain.json"] = finishing["optimization_chain"]
     term_audit = validate_document_term_audit(folder, layout)
     inputs["document-term-audit.json"] = term_audit["sha256"]
     return inputs
