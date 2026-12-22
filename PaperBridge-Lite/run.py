@@ -25,6 +25,7 @@ from diagnostics import atomic_json, write_failure
 from document_terms import REVISION as DOCUMENT_TERM_REVISION, SCHEMA as DOCUMENT_TERM_SCHEMA, source_bound
 from paperbridge.daily.resources import DEFAULT, LOW_MEMORY, MODE_ENV, budget, supervise
 from pdf_optimization_receipt import ALGORITHM as PDF_OPTIMIZATION
+from service import dimension_pair, dimension_signature
 from service import CodexCandidates, LitePolicy, MARKERS, Service, fingerprint, normalized, validate
 
 
@@ -65,8 +66,12 @@ def document_term_audit(logical, translations, policy, failures):
         target = translations[source]
         if policy.code_difference(source,target):
             findings.append({"unit":unit,"term":"code identifier","code":"code_identifier_changed","blocking":True})
+        expected,observed = dimension_pair(source,target)
+        if dimension_signature(expected)!=dimension_signature(observed):
+            findings.append({"unit":unit,"term":"dimension","code":"dimension_changed","blocking":True})
     unresolved = [unit for unit,source in enumerate(logical) if failures.get(source)=="document_term_review"]
     return {"findings":findings,"unresolved_units":unresolved}
+
 
 def require_document_term_audit(folder, logical, translations, policy, failures):
     base = {"schema":1,"policy":policy.fingerprint,"units":len(logical),"reviewed":len(translations),
@@ -282,7 +287,7 @@ def verify_final_caption_layout(folder, evidence, planned):
 
 def live_candidates(source, folder, working, pages, accent, api, layout, replacements, repairs,
                     continuation=None, collect_plan=False, subscription=None, resource=DEFAULT, *, scope,recovery=None):
-    from live import bind_splits, make_batches, reduce_layout_units, resume_candidates
+    from live import bind_prose_gaps, bind_splits, make_batches, reduce_layout_units, resume_candidates
 
     if scope_safety(folder, scope) == "SCOPE_BLOCKED" and not collect_plan:
         raise RuntimeError("SCOPE_BLOCKED before source collection; see scope.json")
@@ -323,12 +328,32 @@ def live_candidates(source, folder, working, pages, accent, api, layout, replace
         scope["caption_layout"] = evidence
     verify_bound_collection(scope, inputs)
     status = scope_safety(folder, scope, list(dict.fromkeys(inputs + logical)))
+    # Keep raw layout keys, caption witnesses and occurrence counts unchanged.
+    spacing, gap_proof, caption_gaps = {}, [], []
+    if status == "SCOPE_SAFE" and layout is not None:
+        from caption_layout import bind_caption_gaps
+
+        excluded = {line.source for line in replacements} | set(pairs.values())
+        excluded.update(s for row in evidence.get("changes", ()) for s in row.get("wire", ()))
+        eligible = [s for s in logical if s not in excluded]
+        spacing, gap_proof = bind_prose_gaps(source, working, scope.get("regions", {}), eligible)
+        captions, caption_gaps = bind_caption_gaps(source, working, scope, inputs, eligible)
+        if spacing.keys() & captions.keys():
+            raise ValueError("Conflicting prose and caption spacing")
+        spacing.update(captions)
+        if len(set(spacing.values())) != len(spacing) or set(spacing.values()).intersection(excluded | set(inputs)):
+            raise ValueError("Spacing collides with an existing source")
+        logical = [spacing.get(s, s) for s in logical]
     layout_plan = {"title": title, "wire_units": len(inputs),
           "natural_language_units": len(logical), "protected_wire_units": len(ready),
           "scope_status": status,
           "source_sha256": sha(source), "selected_pages": pages,
           "joined": [{"wire": pair, "logical": text} for pair, text in pairs.items()],
           "local_lines": [{**vars(line), "box": list(line.box)} for line in replacements]}
+    if gap_proof:
+        layout_plan["prose_gaps"] = gap_proof
+    if caption_gaps:
+        layout_plan["caption_gaps"] = caption_gaps
     write(folder/"translation-plan.json",layout_plan)
     terms = None
     if status=="SCOPE_SAFE" and (collect_plan or (recovery and recovery.get('document_term_schema'))):
@@ -434,7 +459,7 @@ def live_candidates(source, folder, working, pages, accent, api, layout, replace
             write_failure(folder,"candidate_validation","reviewed")
             raise RuntimeError(f"{len(failures)} source units remain rejected; see rejected.json")
     require_document_term_audit(folder,logical,all_translations,policy,{})
-    ready.update((s, all_translations[s]) for s in inputs if s not in ready and s not in split_inputs)
+    ready.update((s, all_translations[spacing.get(s, s)]) for s in inputs if s not in ready and s not in split_inputs)
     for (first, second), logical_source in pairs.items():
         left, right = all_translations[logical_source].split("{paperbridge_join}")
         ready[first], ready[second] = left.strip(), right.strip()

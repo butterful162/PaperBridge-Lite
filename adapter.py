@@ -112,18 +112,28 @@ class Protector:
     def markers(self, text: str) -> list[str]:
         return [m.group() for m in self.pattern.finditer(text)]
 
-    def protect(self, text: str) -> Protected:
+    def protect(self, text: str, *, spans=None) -> Protected:
         if "@@KEEP_" in text:
             raise AdapterError("reserved_marker", "Input contains a reserved adapter token", 400)
         values: dict[str, str] = {}
         nonce = secrets.token_hex(8)
 
-        def replace(match: re.Match) -> str:
+        def replace(value: str) -> str:
             token = f"@@KEEP_{nonce}_{len(values):05d}@@"
-            values[token] = match.group()
+            values[token] = value
             return token
 
-        return Protected(text, self.pattern.sub(replace, text), values, self)
+        if spans is None:
+            masked = self.pattern.sub(lambda match: replace(match[0]),text)
+        else:
+            parts = []
+            previous = 0
+            for start,end in spans:
+                parts.extend((text[previous:start],replace(text[start:end])))
+                previous = end
+            parts.append(text[previous:])
+            masked = ''.join(parts)
+        return Protected(text, masked, values, self)
 
 
 @dataclass

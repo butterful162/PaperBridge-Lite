@@ -42,6 +42,12 @@ class Caption:
         return compact(self.text) == compact(value)
 
 
+def caption_neighbors(box, objects):
+    return [obj for obj in objects
+            if (0 < box.y0 - obj.y1 <= 28 or 0 < obj.y0 - box.y1 <= 28)
+            and min(obj.x1, box.x1) - max(obj.x0, box.x0) >= .70 * min(box.width, obj.width)]
+
+
 def native_captions(document, plans):
     records_by_page = [caption_records(page) for page in document]
     seen = Counter(compact(rec["text"]) for rows in records_by_page for rec in rows
@@ -63,11 +69,7 @@ def native_captions(document, plans):
                     and not lines[1].lstrip()[:1].islower()):
                 continue
             same_role = [rect for item_role, rect, _ in page_plans if item_role == role]
-            neighbors = [
-                obj for obj in same_role
-                if (0 < box.y0 - obj.y1 <= 28 or 0 < obj.y0 - box.y1 <= 28)
-                and min(obj.x1, box.x1) - max(obj.x0, box.x0) >= .70 * min(box.width, obj.width)
-            ]
+            neighbors = caption_neighbors(box, same_role)
             if len(neighbors) != 1 or any(box.intersects(rect) for _, rect, _ in page_plans):
                 continue
             words = [pdf.Rect(word[:4]) for word in page.get_text("words", clip=padded(box, .25))
@@ -95,6 +97,91 @@ def cuts_word(rect, words, points=None):
 def geometry_safe(page):
     return (page.rotation == 0 and page.cropbox == page.mediabox == page.rect
             and page.rect.tl == pdf.Point(0, 0))
+
+
+def _caption_owners(rows, objects):
+    # Only forced one-to-one assignments. Never resolve a tie by distance.
+    remaining = {i: caption_neighbors(row["rect"], objects) for i, row in enumerate(rows)}
+    owners = {}
+    while remaining:
+        forced = {i: boxes[0] for i, boxes in remaining.items() if len(boxes) == 1}
+        if not forced or len({tuple(b) for b in forced.values()}) != len(forced):
+            return {}
+        owners.update(forced)
+        remaining = {i: [b for b in boxes if b not in forced.values()]
+                     for i, boxes in remaining.items() if i not in forced}
+    return owners
+
+
+def bind_caption_gaps(source, working, scope, inputs, eligible):
+    """Bind only whole, uniquely collected captions. Leave layout evidence untouched."""
+    from candidate_layout import spans
+    from service import MARKERS, fingerprint, spacing_safe
+
+    mapping, proof = {}, []
+    candidates = {compact(s): s for s in inputs if CAPTION_HEAD.match(s)}
+    if not candidates or not scope.get("captions"):
+        return mapping, proof
+    counts = Counter(map(compact, inputs))
+    with pdf.open(source) as original, pdf.open(working) as staged:
+        records = [caption_records(page) for page in original]
+        seen = Counter(compact(row["text"]) for rows in records for row in rows)
+        for n, rows in enumerate(records, 1):
+            regions = scope["regions"].get(n, scope["regions"].get(str(n), ()))
+            boxes = [pdf.Rect(b) for b in scope["captions"].get(n, scope["captions"].get(str(n), ()))]
+            if not boxes or not regions:
+                continue
+            page, current = original[n-1], staged[n-1]
+            if not geometry_safe(page) or not geometry_safe(current) or page.rect != current.rect:
+                continue
+            for role in ("figure", "table"):
+                group = [row for row in rows if row["role"] == role]
+                objects = [pdf.Rect(r["rect"]) for r in regions if r["role"] == role]
+                owners = _caption_owners(group, objects)
+                if not owners:
+                    continue
+                # A sibling that disambiguates an owner must itself survive collection intact.
+                verified = []
+                for row in group:
+                    box, text = row["rect"], row["text"]
+                    glyphs = occurrences(page, box)
+                    if (box not in boxes or seen[compact(text)] != 1 or not glyphs
+                            or any(box.intersects(pdf.Rect(r["rect"])) for r in regions)
+                            or page.get_text(clip=box) != text or current.get_text(clip=box) != text
+                            or not matches_glyphs(glyphs, occurrences(current, box))):
+                        break
+                    verified.append(glyphs)
+                if len(verified) != len(group):
+                    continue
+                for i, owner in owners.items():
+                    box, text = group[i]["rect"], group[i]["text"]
+                    raw = candidates.get(compact(text))
+                    lines = text.strip().splitlines()
+                    fixed = " ".join(lines)
+                    if (raw not in eligible or counts[compact(text)] != 1 or raw == fixed or not CAPTION_HEAD.match(text)
+                            or any(m not in ("%", "/") for m in MARKERS.markers(raw))
+                            or MARKERS.markers(raw) != MARKERS.markers(fixed)
+                            or not 1 <= len(lines) <= 4 or "  " in fixed
+                            or not fixed.endswith((".", "!", "?"))
+                            or (len(lines) == 2 and lines[0].endswith((".", "!", "?"))
+                                and not lines[1][:1].islower())):
+                        continue
+                    # Spaces at line breaks must already exist in the collected unit.
+                    pattern = " ".join(" ?".join(map(re.escape, line.split(" "))) for line in lines)
+                    if not re.fullmatch(pattern, raw) or not spacing_safe(raw, fixed):
+                        continue
+                    offsets = []
+                    for j, char in enumerate(fixed):
+                        pos = j - len(offsets)
+                        if char == " " and raw[pos:pos+1] != " ":
+                            offsets.append(pos)
+                    if any(a < pos < b for a, b, _ in spans(raw, MARKERS.pattern) for pos in offsets):
+                        continue
+                    mapping[raw] = fixed
+                    proof.append(dict(page=n, role=role, rect=list(box), owner=list(owner), text=text,
+                                      glyphs=fingerprint(verified[i]), wire=fingerprint(raw),
+                                      logical=fingerprint(fixed), offsets=offsets))
+    return mapping, proof
 
 
 def _safe_padded_caption(caption_box, page_rect, protected):

@@ -25,6 +25,49 @@ PARAMETER_NUMBER = re.compile(r'[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+-]
 OPTION_IN_PROSE = re.compile(r'\b(?:set|use|pass|run|specify|configure)\s',re.I)
 OPTION_SEPARATOR = re.compile(r'\s+(?:--[A-Za-z]|(?:then|and|before|after)\s)',re.I)
 
+# Size syntax must be locally supported by prose, or be a standalone “by” size.
+# Bare multiplication and the contents of existing formula and code carriers
+# do not gain interchangeable operators.
+SIZE_UNIT = r'(?:(?:(?:pixels?|px|mm|cm|km|nm|[µμu]m|m|inches|inch|ft)(?![A-Za-z0-9_]))|像素|毫米|厘米|千米|纳米|微米|米|英寸|英尺)'
+AXIS_NUMBER = r'(?:[+\-−][ \t]*)?(?:[0-9]+(?:[.,][0-9]+)?|[.,][0-9]+)(?:e[+\-−]?[0-9]+)?'
+MEASURE = rf'{AXIS_NUMBER}(?:[ \t]*{SIZE_UNIT})?'
+AXIS = rf'(?:{MEASURE}|[A-Za-z](?:[0-9]+|_[A-Za-z0-9]+)?)'
+NAMED_AXIS = rf'(?:{MEASURE}|[A-Za-z][A-Za-z0-9_]*)'
+AXIS_SEPARATOR = r'(?:[ \t]*[×x乘][ \t]*|[ \t]+by[ \t]+|-by-)'
+SIZE = re.compile(
+    rf'(?<![\w.])(?:{AXIS}(?:{AXIS_SEPARATOR}{AXIS})+|{NAMED_AXIS}(?:[ \t]*[×乘][ \t]*{NAMED_AXIS})+)',
+    re.I | re.ASCII,
+)
+SIZE_BEFORE = re.compile(
+    r'(?:\b(?:size|dimensions?|resolution|shape)(?:[ \t]+(?:of|is|are|was|were))?'
+    r'|\b(?:input|output)[ \t]+(?:is|was|remains)'
+    r'|(?:尺寸|大小|分辨率|形状)(?:[ \t]*(?:仍为|保持|为|是|达到))?)[ \t:：]*$',
+    re.I,
+)
+SIZE_AFTER = re.compile(
+    r'^[ \t]*(?:(?:[-–][ \t]*)?(?:kernels?|windows?|squares?|patch(?:es)?|'
+    r'(?:feature[ \t]+)?maps?|matri(?:x|ces)|tensors?|images?|voxels?)\b'
+    r'|(?:的[ \t]*)?(?:卷积核|窗口|正方形|特征图|矩阵|张量|图像|体素))',
+    re.I,
+)
+UNIT_NAMES = {
+    'pixel':'px','pixels':'px','像素':'px','毫米':'mm','厘米':'cm','千米':'km',
+    '纳米':'nm','微米':'um','µm':'um','μm':'um','米':'m','英寸':'inch',
+    'inches':'inch','英尺':'ft',
+}
+INTEGER_AXES = re.compile(
+    rf'[0-9]+(?:[ \t]*{SIZE_UNIT})?(?:{AXIS_SEPARATOR}[0-9]+(?:[ \t]*{SIZE_UNIT})?)+',
+    re.I,
+)
+SIZE_AXIS = re.compile(rf'([0-9]+)(?:[ \t]*({SIZE_UNIT}))?', re.I)
+STANDALONE_BY = re.compile(r'[ \t]+by[ \t]+|-by-', re.I)
+AXIS_LEFT = re.compile(r'(?:[0-9][.,]|[×乘*/=+−^]|\bby\b|-by-|\b[0-9]+[ \t]*x)[ \t]*$',re.I)
+# A spaced ASCII minus or one before a numeric/single-symbol operand is an
+# operator. An attached prose compound such as "-pixel" can follow a size.
+AXIS_RIGHT = re.compile(rf'(?:[A-Za-z0-9_]|[.,][0-9]|{AXIS_SEPARATOR}(?=[A-Za-z0-9.,+\-−])'
+                        r'|[ \t]*[+−=*/^×÷<>≤≥]|[ \t]+-|-(?![A-Za-z]{2}))',
+                        re.I)
+
 # Narrow code naming conventions. Lowercase names outside code syntax
 # require a recognized technical spelling or a local code role.
 CODE_WORD = re.compile(
@@ -39,6 +82,43 @@ CODE_CONTEXT = re.compile(
     re.I,
 )
 KNOWN_CODE_WORDS = frozenset({'feature_map','state_dict'})
+
+
+def size_spans(text, protected, *, standalone=False):
+    """Recognize maximal sizes and carry unsupported shapes as exact literals."""
+    matches = list(SIZE.finditer(text))
+    if not matches:
+        return
+    carriers = list(spans(text, protected))
+    for match in matches:
+        start,end = match.span()
+        bare = not (text[:start].strip() or text[end:].strip())
+        length = match[0]
+        spatial = bool(SIZE_BEFORE.search(text[:start]) or SIZE_AFTER.match(text[end:]))
+        lexical = bool(STANDALONE_BY.search(length))
+        if not (spatial or (bare and (standalone or lexical or '×' in length))):
+            continue
+        if AXIS_LEFT.search(text[:start]) or AXIS_RIGHT.match(text[end:]):
+            continue
+        if any(left < end and right > start
+               and (kind != 'protected' or left < start or right > end or
+                    not re.fullmatch(r'[0-9×乘 \t-]+|[0-9]+-by-[0-9]+',text[left:right],re.I))
+               for left,right,kind in carriers):
+            continue
+        if not INTEGER_AXES.fullmatch(length) or (bare and not (spatial or standalone or lexical)):
+            yield start,end,length
+            continue
+        values = SIZE_AXIS.findall(length)
+        suffix = values[-1][1]
+        # A lone final unit applies to every axis. Mixed printed units stay
+        # attached to the axes that actually carried them.
+        shared = suffix if not any(unit for _,unit in values[:-1]) else ''
+        yield start,end,tuple((value,UNIT_NAMES.get((unit or shared).lower(),(unit or shared).lower()))
+                              for value,unit in values)
+
+
+def dimension_spans(text, protected, *, standalone=False):
+    yield from (item for item in size_spans(text,protected,standalone=standalone) if isinstance(item[2],tuple))
 
 
 def code_words(text):

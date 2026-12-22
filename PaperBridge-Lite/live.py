@@ -14,7 +14,7 @@ from pypdf import PdfReader
 from preserve import (safely_isolate, removed, replace_page, paint, occurrences, padded,
                       matches_glyphs, outside, delta)
 from adapter import Config
-from service import MARKERS, cache_key, contact_only, fingerprint, validate
+from service import MARKERS, cache_key, contact_only, fingerprint, spacing_safe, validate
 
 
 @dataclass
@@ -230,6 +230,99 @@ def make_batches(units, max_chars=6100, max_units=24):
         chars += len(unit)
     if batch:
         yield batch
+
+
+def _prose_runs(page):
+    """Only horizontal prose with consistent, geometric (not literal) word gaps."""
+    flags = pdf.TEXTFLAGS_RAWDICT & ~pdf.TEXT_PRESERVE_IMAGES
+    for block in page.get_text("rawdict", flags=flags)["blocks"]:
+        for line in block.get("lines", ()):
+            if line["dir"] != (1, 0):
+                continue
+            for span in line["spans"]:
+                chars = span["chars"]
+                text = "".join(c["c"] for c in chars).strip()
+                if (span["flags"] & (pdf.TEXT_FONT_SUPERSCRIPT | pdf.TEXT_FONT_ITALIC
+                                     | pdf.TEXT_FONT_MONOSPACED | pdf.TEXT_FONT_BOLD) or len(text) < 20
+                        or not re.fullmatch(r"[A-Za-z0-9 (),.%-]+", text)
+                        or re.search(r"[a-z][A-Z]|[A-Z]{2}|  |[a-z]-[a-z]|[a-z]\(", text)
+                        or len(re.findall(r"\b[A-Z]?[a-z]{2,}\b", text)) < 3):
+                    continue
+                spaces = [c for c in chars[1:-1] if c["c"] == " "]
+                if len(spaces) < 3 or not all(c.get("synthetic") for c in spaces):
+                    continue
+                gaps = [c["bbox"][2] - c["bbox"][0] for c in spaces]
+                if (.18 * span["size"] <= min(gaps) and max(gaps) <= .45 * span["size"]
+                        and max(gaps) - min(gaps) <= .05 * span["size"]):
+                    yield text, tuple(c["bbox"] for c in chars), span["bbox"]
+
+
+def bind_prose_gaps(source, working, regions, units):
+    """Keep the exact wire keys. Repair only uniquely located, intact prose runs."""
+    from candidate_layout import spans
+
+    if not regions or not units:
+        return {}, []
+    native = {}
+    with pdf.open(source) as original, pdf.open(working) as staged:
+        for n, entries in regions.items():
+            if not any(r["role"] in ("figure", "table") for r in entries):
+                continue
+            current = {}
+            for text, boxes, _ in _prose_runs(staged[int(n)-1]):
+                current[text] = boxes if text not in current else None
+            for text, boxes, rect in _prose_runs(original[int(n)-1]):
+                key = text.replace(" ", "")
+                if key in native or not current.get(text):
+                    native[key] = None
+                    continue
+                other = current[text]
+                same = len(boxes) == len(other) and all(abs(x-y) <= .001
+                    for a, b in zip(boxes, other) for x, y in zip(a, b))
+                native[key] = (int(n), text, list(rect)) if same else None
+
+    edits = {}
+    corpus = "\n".join(s.replace(" ", "") for s in units)
+    for unit in units:
+        if re.match(r"(?i)^(?:fig(?:ure)?\.?|table|algorithm)\s*\d", unit):
+            continue
+        protected = [(i, j) for i, j, _ in spans(unit, MARKERS.pattern) if unit[i:j] != "%"]
+        compact = unit.replace(" ", "")
+        offsets = [i for i, c in enumerate(unit) if c != " "]
+        for key, row in native.items():
+            if not row or key not in compact:
+                continue
+            pos = compact.index(key)
+            if compact.find(key, pos+1) != -1 or corpus.count(key) != 1:
+                continue
+            start, end = offsets[pos], offsets[pos+len(key)-1]+1
+            page, text, rect = row
+            raw = unit[start:end]
+            if (raw == text or (start and unit[start-1].isalnum())
+                    or (end < len(unit) and unit[end].isalnum())
+                    or any(start < j and end > i for i, j in protected)
+                    or not re.fullmatch(" ?".join(map(re.escape, text.split(" "))), raw)):
+                continue
+            edits.setdefault(unit, []).append((start, end, text, page, rect))
+
+    mapping, proof = {}, []
+    for unit, changes in edits.items():
+        fixed = unit
+        limit = len(unit)
+        for start, end, text, page, rect in sorted(changes, reverse=True):
+            if end > limit:
+                break
+            fixed = fixed[:start] + text + fixed[end:]
+            limit = start
+        else:
+            if not spacing_safe(unit, fixed):
+                continue
+            mapping[unit] = fixed
+            proof.extend({"wire": fingerprint(unit), "start": i, "end": j, "text": t, "page": n, "rect": r}
+                         for i, j, t, n, r in changes)
+    if len(set(mapping.values())) != len(mapping) or set(mapping.values()).intersection(units):
+        raise ValueError("Prose gap repair would merge source units")
+    return mapping, proof
 
 
 def resume_candidates(source, work, specification, logical, policy):

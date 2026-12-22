@@ -4,6 +4,7 @@ from contextlib import closing
 from dataclasses import dataclass, field
 import hashlib
 import json
+import logging
 from pathlib import Path
 import re
 import secrets
@@ -11,7 +12,7 @@ import sqlite3
 import threading
 
 from adapter import AdapterError, Config, Protector, TranslationRequest
-from candidate_layout import code_words
+from candidate_layout import code_words, size_spans
 from translation_quality import ENGLISH_DATE, MONTHS, TranslationPolicy
 
 POLICY_VERSION = "lite-academic-review-3"
@@ -20,7 +21,7 @@ PROTOCOL_VERSION = "babeldoc-openai-v1"
 WORD = re.compile(r"[A-Za-z0-9]+(?:[-.'’][A-Za-z0-9]+)*")
 DIMENSION = (
     r"(?<![A-Za-z0-9_.+\-−×])(?<![+\-−×]\s)([0-9]+)"
-    r"(?:\s*[×乘]\s*|-by-)([0-9]+)(?![A-Za-z0-9_.]|\s*[×乘]|-by-)"
+    r"(?:\s*[×乘]\s*|-by-)([0-9]+)(?![A-Za-z0-9_]|\.[0-9]|\s*[×乘]|-by-)"
 )
 EMAIL = (r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9_%+-]+(?:\.[A-Za-z0-9_%+-]+)*@"
          r"(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,63}(?![A-Za-z0-9_-])")
@@ -57,22 +58,81 @@ def cache_key(source, context, policy, config):
                         "protocol": PROTOCOL_VERSION})
 
 
+def dimension_pair(source, target):
+    dimensions = list(size_spans(source,MARKERS.pattern))
+    standalone = bool(dimensions and isinstance(dimensions[0][2],tuple)
+                      and dimensions[0][:2] == (len(source)-len(source.lstrip()),len(source.rstrip())))
+    return dimensions, list(size_spans(target,MARKERS.pattern,standalone=standalone))
+
+
+def dimension_signature(dimensions):
+    return [axes for _,_,axes in dimensions]
+
+
+def without_dimensions(text, dimensions):
+    parts = []
+    previous = 0
+    for start,end,_ in dimensions:
+        parts.extend((text[previous:start]," "))
+        previous = end
+    parts.append(text[previous:])
+    return ''.join(parts)
+
+
+# A Unicode minus and ASCII minus are equivalent in an unmasked unary
+# number. Formula and URL tokens retain their exact bytes.
+def _unary(text):
+    return re.sub(r"(?<![A-Za-z0-9.\-])−(?=\s*[0-9])",
+                  lambda m: m[0] if text[:m.start()].rstrip()[-1:].isdigit() else "-", text)
+
+
+FORMULA = re.compile(r"\{v[1-9][0-9]*\}")
+RATIO = re.compile(rf"(?<!/)({FORMULA.pattern})/({FORMULA.pattern})(?!/)")
+def ratio_blocks(source):
+    """Only unambiguous, literal {vN}/{vM} triples. Never infer adjacency from a token list."""
+    if "/" not in source:
+        return {}
+    counts = Counter(FORMULA.findall(source))
+    return {a:(a,"/",b) for a,b in RATIO.findall(source) if a!=b and counts[a]==counts[b]==1}
+
+
+def spacing_safe(raw, fixed):
+    """A spacing edit must preserve the source signatures used by layout validation."""
+    before, after = dimension_pair(raw, fixed)
+    if numbers(raw, MARKERS.pattern) != numbers(fixed, MARKERS.pattern):
+        conflict = "numbers"
+    elif dimension_signature(before) != dimension_signature(after):
+        conflict = "dimensions"
+    elif MARKERS.markers(raw) != MARKERS.markers(fixed):
+        conflict = "markers"
+    elif ratio_blocks(raw) != ratio_blocks(fixed):
+        conflict = "ratios"
+    else:
+        return True
+    logging.getLogger(__name__).warning("Skipping spacing edit: changed %s wire=%s", conflict, fingerprint(raw))
+    return False
+
+
 def validate(source, target):
     if not isinstance(target, str) or not target.strip():
         raise AdapterError("empty_target", "Empty translation", 422)
-    # A Unicode minus and ASCII minus are equivalent in an unmasked unary
-    # number. Formula and URL tokens retain their exact bytes.
-    def unary(text):
-        return re.sub(r"(?<![A-Za-z0-9.\-])−(?=\s*[0-9])",
-                      lambda m: m[0] if text[:m.start()].rstrip()[-1:].isdigit() else "-", text)
+    source, target = _unary(source), _unary(target)
+    expected, observed = dimension_pair(source,target)
+    if dimension_signature(expected) != dimension_signature(observed):
+        raise AdapterError("markers_changed", "Protected dimensions changed", 422)
+    # SIWC has no formula permutation grants. Never remove a size barrier.
+    def ordered(text, dimensions):
+        result, pos = [], 0
+        for start, end, _ in dimensions:
+            result.extend(MARKERS.markers(text[pos:start]))
+            result.append(None)
+            pos = end
+        return result + MARKERS.markers(text[pos:])
 
-    source, target = unary(source), unary(target)
-    def markers(text):
-        return [re.sub(DIMENSION, r"\1-by-\2", marker) if re.fullmatch(DIMENSION, marker) else marker
-                for marker in MARKERS.markers(text)]
-
-    if markers(source) != markers(target):
+    if (ordered(source, expected) != ordered(target, observed)
+            or ratio_blocks(source) != ratio_blocks(target)):
         raise AdapterError("markers_changed", "Protected markers changed", 422)
+    source, target = without_dimensions(source, expected), without_dimensions(target, observed)
     if numbers(source, MARKERS.pattern) != numbers(target, MARKERS.pattern):
         raise AdapterError("numbers_changed", "Protected numeric values changed", 422)
 
@@ -222,6 +282,34 @@ class LitePolicy(TranslationPolicy):
                 return {"source":expected,"target":observed}
         return None
 
+    def carrier_spans(self, source, text):
+        dimensions = dimension_pair(source,text)[1]
+        code = self.code_pattern(source)
+        # The full source-proven identifier takes precedence over a nested
+        # underline or numbered layout token. Its exact wire text is restored.
+        markers = [match.span() for match in MARKERS.pattern.finditer(text)]
+        sizes = [(start,end) for start,end,value in dimensions if isinstance(value,str)]
+        code_spans = [(a,b) for a,b in (match.span() for match in code.finditer(text))
+                      if not any(left <= a and b <= right for left,right in markers+sizes)] if code else []
+        excluded = code_spans + [(start,end) for start,end,_ in dimensions]
+        return sorted(sizes + code_spans + [(start,end) for start,end in markers
+                                      if not any(left <= start and end <= right for left,right in excluded)])
+
+    def protect_candidate(self, source):
+        return MARKERS.protect(source,spans=self.carrier_spans(source,source))
+
+    def mask_draft(self, source, draft, protection):
+        parts = []
+        previous = 0
+        tokens = list(protection.values)
+        for (start,end),token in zip(self.carrier_spans(source,draft),tokens,strict=True):
+            if draft[start:end]!=protection.values[token]:
+                raise ValueError("Draft carrier identity changed")
+            parts.extend((draft[previous:start],token))
+            previous = end
+        parts.append(draft[previous:])
+        return ''.join(parts)
+
     def term_findings(self, source, target):
         if not self.document_terms:
             return []
@@ -349,7 +437,7 @@ class CodexCandidates:
         return cache_key(source, context, self.policy, self.backend.config)
 
     def call(self, sources, context, stage, drafts, feedback):
-        protected = [MARKERS.protect(text) for text in sources]
+        protected = [self.policy.protect_candidate(text) for text in sources]
         instruction = ("Translate source_texts into academic Simplified Chinese." if stage == "drafts"
                        else "Compare each draft to its source and return the full corrected Chinese translation.")
         payload = {
@@ -366,8 +454,8 @@ class CodexCandidates:
         }
         if drafts is not None:
             payload["draft"] = [
-                MARKERS.pattern.sub(lambda _, tokens=iter(p.values): next(tokens), draft)
-                for p, draft in zip(protected, drafts, strict=True)
+                self.policy.mask_draft(source, draft, p)
+                for source, p, draft in zip(sources, protected, drafts, strict=True)
             ]
         if feedback:
             payload["validation_feedback"] = feedback

@@ -1230,6 +1230,60 @@ def _nontext_contained(page, box):
     return True
 
 
+def _reconcile_nested(source, working, plans, refusals, failed, captions, evidence):
+    """Only a single exact automatic carrier may discharge a structural failure."""
+    for refusal, raw in failed:
+        if (refusal not in refusals or refusal["kind"] != "subthreshold_recovery_failed"
+                or not set(refusal["witnesses"]) <= STRUCTURAL_WITNESSES
+                or "caption_rect" in refusal):
+            continue
+        n, role = refusal["page"], refusal["role"]
+        snapped = pdf.Rect(refusal["rect"])
+        owners = [(box, data) for kind, box, data in plans.get(n, ())
+                  if kind == role and box.contains(raw) and box.contains(snapped)]
+        if len(owners) != 1:
+            continue
+        (box, data), = owners
+        proofs = [r for r in evidence if r["page"] == n and r["role"] == role
+                  and r["method"] == "subthreshold_visual_recovery" and r["rect"] == list(box)]
+        if len(proofs) != 1:
+            continue
+        proof, = proofs
+        if (proof.get("carrier_sha256") != sha256(data).hexdigest()
+                or proof.get("pixel_check_scales") != [1, 2, 3] or not proof.get("pixel_checks_exact")
+                or proof.get("interior_max_deltas") != [0, 0, 0] or proof.get("exterior_max_deltas") != [0, 0, 0]
+                or proof.get("source_clipped_traces") != 0 or proof.get("max_glyph_delta_pt", math.inf) > .001):
+            continue
+        # Leave independent captions, continuation and shared panels to their own gates.
+        if any(box.intersects(pdf.Rect(c)) or _caption_near_region(pdf.Rect(c), box)
+               for c in captions[n]):
+            continue
+        page, cleared = source[n-1], working[n-1]
+        # A clipped title, rule or label can extend well beyond the detector box.
+        # Require whole text blocks, including nearby potential heading lines.
+        if any(not box.contains(pdf.Rect(b[:4])) and
+               (box.intersects(pdf.Rect(b[:4])) or _caption_near_region(pdf.Rect(b[:4]), box))
+               for b in page.get_text("blocks") if b[6] == 0):
+            continue
+        paint_boxes = [pdf.Rect(r) for _, r in page.get_bboxlog() if box.intersects(pdf.Rect(r))]
+        if (not any(r.intersects(raw) for r in paint_boxes)
+                or not all(box.contains(r) for r in paint_boxes)
+                or occurrences(cleared, box)
+                or any(paint(cleared, box, scale=s).min() != 255 for s in (1, 2, 3))):
+            continue
+        glyphs = occurrences(page, box)
+        with pdf.open(stream=data, filetype="pdf") as native:
+            if (len(glyphs) != proof.get("glyph_count")
+                    or not matches_glyphs(glyphs, occurrences(native[0]))
+                    or page.get_text(clip=box) != native[0].get_text()):
+                continue
+        proof.setdefault("resolved_nested", []).append({
+            "refusal": refusal, "detected_rect": list(raw),
+            "reason": "single exact carrier covers complete nested paint and text; no caption or residue",
+        })
+        refusals.remove(refusal)
+
+
 def _clear_resolved_completeness_refusals(refusals, page_number, role, box, anchor_rect=None, caption_sha256=None):
     completeness_kinds = {
         "unanchored_caption",
@@ -1860,15 +1914,32 @@ def apply_reviewed_table(source, working, reader, plans, refusals, captions, ite
     evidence.append(record)
 
 
+def _cascade_isolation(original, working, reader, bounds, allowed, external):
+    current = working[original.number]
+    for margin in (1.5, .5, 2.5, 0):
+        box = pdf.Rect(padded(bounds, margin).irect) & original.rect
+        if not allowed(box) or any(box.intersects(c) for c in external):
+            continue
+        carrier, cut, _ = safely_isolate(working, current, box, [], reader)
+        if carrier is not None and (proof := verify_isolation(original, current, box, carrier, cut)):
+            return box, carrier, cut, proof
+    return None
+
+
 def prepare(source_path, target, model, *, bound_regions=(), region_evidence=None, diagnostics=None):
     if model is None and visual_boxes is _DEFAULT_VISUAL_BOXES:
         raise ValueError("Layout detection model is unavailable")
-    reader=PdfReader(source_path)
+    # Bind detection, verification and native Form replay to one immutable PDF.
+    # A detector's 1.5x render can affect later image sampling on that handle.
+    data = Path(source_path).read_bytes()
+    reader = PdfReader(BytesIO(data))
     plans, refusals, captions, caption_map={},[],{},{}
-    with pdf.open(source_path) as source,pdf.open() as working:
-        mixed, whole, appendix, uncertain=bibliography(source)
+    failed_structural = []
+    with pdf.open(stream=data, filetype="pdf") as detection, \
+            pdf.open(stream=data, filetype="pdf") as source, pdf.open() as working:
+        mixed, whole, appendix, uncertain=bibliography(detection)
         working.insert_pdf(source,links=False,annots=False)
-        for page in source:
+        for page in detection:
             n=page.number+1
             if n in whole:
                 continue
@@ -1895,10 +1966,13 @@ def prepare(source_path, target, model, *, bound_regions=(), region_evidence=Non
             areas=[(role,r) for role,r in detected if role in ("figure","table")]
             areas.extend(("bibliography",r) for r in mixed.get(n,[]))
             areas.extend(("listing",r) for r in code)
+            detected_page = page
+            page = source[detected_page.number]
             pending = []
+            proof_failure = "boundary failed original glyph and paint checks"
             for role,bounds in areas:
                 forms = ["/"+name for _,name,parent,_ in page.get_xobjects() if parent==0] if role=="figure" else []
-                frames=[pdf.Rect(d["rect"]) for d in page.get_drawings(extended=True)
+                frames=[pdf.Rect(d["rect"]) for d in detected_page.get_drawings(extended=True)
                         if d["type"]=="group" and d["level"]==1
                         and (d["rect"]&bounds).get_area() >= .85*d["rect"].get_area()
                         and d["rect"].get_area()>=.65*bounds.get_area()] if role=="figure" else []
@@ -1921,41 +1995,42 @@ def prepare(source_path, target, model, *, bound_regions=(), region_evidence=Non
                     staged = working[page.number] if plans.get(n) else None
                     native,replacement,error=safely_isolate(source,page,box,forms,reader,staged=staged)
                     if native is not None:
-                        proof = None
-                        if role == "bibliography" and mixed_footer:
-                            proof = verify_isolation(page, staged if staged is not None else page,
-                                                     box, native, replacement)
-                            if proof is None:
-                                reasons.append("footer boundary failed original glyph and paint checks")
-                                continue
+                        proof = verify_isolation(page, staged if staged is not None else page,
+                                                 box, native, replacement)
+                        if proof is None:
+                            reasons.append(proof_failure)
+                            continue
                         plans.setdefault(n,[]).append((role,box,native))
                         replace_page(working, page.number, replacement)
-                        if proof is not None and region_evidence is not None:
+                        if region_evidence is not None:
                             region_evidence.append({"page": n, "role": role, "rect": list(box),
-                                                    "method": "automatic_bibliography_boundary", **proof})
+                                                    "method": ("automatic_bibliography_boundary"
+                                                               if role == "bibliography" and mixed_footer
+                                                               else "automatic_isolation"), **proof})
                         break
                     reasons.append(error)
                 else:
                     pending.append({"page":n,"role":role,"rect":list(bounds),"reasons":sorted(set(reasons))})
+            def allowed(box):
+                return (page.rect.contains(box)
+                        and not any(box.intersects(old) for _, old, _ in plans.get(n, ())))
+
+            def accept_recovery(item, recovered, method):
+                box, carrier, cut, proof = recovered
+                replace_page(working, page.number, cut)
+                plans.setdefault(n, []).append((item["role"], box, carrier))
+                if region_evidence is not None:
+                    region_evidence.append({**item, "detected_rect": item["rect"], "rect": list(box),
+                                            "method": method, **proof})
+
+            deferred = []
             for item in pending:
                 bounds = pdf.Rect(item["rect"])
-
-                def allowed(box):
-                    return (page.rect.contains(box)
-                            and not any(box.intersects(old) for _, old, _ in plans.get(n, ())))
-
                 current = working[page.number] if plans.get(n) else page
                 recovered = None
                 method = "automatic_cascade"
                 if current is not page:
-                    for margin in (1.5, .5, 2.5, 0):
-                        box = pdf.Rect(padded(bounds, margin).irect) & page.rect
-                        if not allowed(box) or any(box.intersects(c) for c in external):
-                            continue
-                        carrier, cut, _ = safely_isolate(working, current, box, [], reader)
-                        if carrier is not None and (proof := verify_isolation(page, current, box, carrier, cut)):
-                            recovered = box, carrier, cut, proof
-                            break
+                    recovered = _cascade_isolation(page, working, reader, bounds, allowed, external)
                 if recovered is None and item["role"] == "figure":
                     try:
                         recovered = form_isolation(page, current, reader, bounds, allowed, external)
@@ -1972,14 +2047,12 @@ def prepare(source_path, target, model, *, bound_regions=(), region_evidence=Non
                         recovered = box, carrier, cut, proof
                 if recovered is None:
                     refusals.append(item)
+                    if item["role"] in ("table", "figure") and proof_failure in item["reasons"]:
+                        deferred.append(item)
                     continue
-                box, carrier, cut, proof = recovered
-                replace_page(working, page.number, cut)
-                plans.setdefault(n, []).append((item["role"], box, carrier))
-                if region_evidence is not None:
-                    region_evidence.append({**item, "detected_rect": item["rect"], "rect": list(box),
-                                            "method": method, **proof})
+                accept_recovery(item, recovered, method)
             # Attempt corroborated sub-threshold recovery (highest confidence first).
+            before_recovery = len(plans.get(n, ()))
             prev_tables = _previous_page_bottom_tables(plans, n, source)
             for role, conf, raw_rect in sorted(subthreshold, key=lambda row: row[1], reverse=True):
                 protected_boxes = [box for _, box, _ in plans.get(n, ())]
@@ -1987,14 +2060,15 @@ def prepare(source_path, target, model, *, bound_regions=(), region_evidence=Non
                 if _is_covered(raw_rect, protected_boxes + refused_boxes, threshold=0.5):
                     continue
                 current = working[page.number] if plans.get(n) else page
-                witnesses = candidate_witnesses(page, current, role, conf, raw_rect, page_caps,
+                witness_page = detected_page if current is page else current
+                witnesses = candidate_witnesses(detected_page, witness_page, role, conf, raw_rect, page_caps,
                                                 prev_tables, protected_boxes)
                 if not witnesses:
                     continue
                 adj_caps = [c for c in page_caps if c["role"] == role and _caption_near_region(c["rect"], raw_rect)]
                 has_structural = any(w in STRUCTURAL_WITNESSES for w in witnesses)
                 prose_like = (not any(w in ("embedded_images", "table_rules") for w in witnesses)
-                              and _looks_like_prose_paragraph(current, raw_rect))
+                              and _looks_like_prose_paragraph(witness_page, raw_rect))
                 if not has_structural or prose_like:
                     if (any(w in ("caption_anchored", "shared_caption_panel", "continued_from_prev_page")
                             for w in witnesses) or conf >= 0.45):
@@ -2015,7 +2089,7 @@ def prepare(source_path, target, model, *, bound_regions=(), region_evidence=Non
                             ref_entry["caption_sha256"] = sha256(adj_caps[0]["text"].encode("utf-8")).hexdigest()
                         refusals.append(ref_entry)
                     continue
-                snapped = _snap_candidate_to_nontext(page, raw_rect, external)
+                snapped = _snap_candidate_to_nontext(detected_page, raw_rect, external)
                 bases = [snapped] if snapped == raw_rect else [snapped, raw_rect]
                 forms = ["/" + name for _, name, parent, _ in page.get_xobjects() if parent == 0] if role == "figure" else []
                 reasons = []
@@ -2036,7 +2110,7 @@ def prepare(source_path, target, model, *, bound_regions=(), region_evidence=Non
                         if any(box.intersects(old_box) for _, old_box, _ in plans.get(n, ())):
                             reasons.append("protected region overlap")
                             continue
-                        if not _nontext_contained(page, box):
+                        if not _nontext_contained(detected_page, box):
                             reasons.append("subthreshold candidate leaves intersecting paint outside box")
                             continue
                         staged = working[page.number] if plans.get(n) else None
@@ -2078,11 +2152,19 @@ def prepare(source_path, target, model, *, bound_regions=(), region_evidence=Non
                         "reasons": sorted(set(reasons or ["subthreshold visual candidate could not be safely isolated"])),
                         "kind": "subthreshold_recovery_failed",
                     }
+                    failed_structural.append((ref_entry, raw_rect))
                     if len(adj_caps) == 1:
                         ref_entry["caption_rect"] = list(adj_caps[0]["rect"])
                         ref_entry["caption_text"] = " ".join(adj_caps[0]["text"].split())[:120]
                         ref_entry["caption_sha256"] = sha256(adj_caps[0]["text"].encode("utf-8")).hexdigest()
                     refusals.append(ref_entry)
+            # Only a newly certified removal changes the exterior comparison.
+            if len(plans.get(n, ())) > before_recovery:
+                for item in deferred:
+                    recovered = _cascade_isolation(page, working, reader, pdf.Rect(item["rect"]), allowed, external)
+                    if recovered is not None:
+                        accept_recovery(item, recovered, "automatic_cascade")
+                        refusals.remove(item)
         local_bound_evidence = []
         if bound_regions:
             apply_bound_regions(source, working, reader, plans, refusals, captions, bound_regions, local_bound_evidence)
@@ -2104,10 +2186,15 @@ def prepare(source_path, target, model, *, bound_regions=(), region_evidence=Non
             ]
             if len(matched_native) == 1:
                 reviewed_caption_hashes.add((rn, sha256(matched_native[0]["text"].encode("utf-8")).hexdigest()))
+        if region_evidence is not None:
+            _reconcile_nested(source, working, plans, refusals, failed_structural, captions, region_evidence)
         audit_completeness(source, working, plans, refusals, whole, caption_map,
                            reviewed_caption_hashes=reviewed_caption_hashes)
         if diagnostics is not None:
             diagnostics.extend(build_scope_diagnostics(source, refusals, uncertain, caption_map))
+        if region_evidence is not None:
+            # Keep pre-existing recovery records and their carrier numbering first.
+            region_evidence.sort(key=lambda row: row["method"] == "automatic_isolation")
         working.save(target,garbage=4,deflate=True)
     return plans,whole,appendix,uncertain,refusals,captions
 
