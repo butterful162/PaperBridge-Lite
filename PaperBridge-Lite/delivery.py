@@ -12,6 +12,7 @@ from uuid import uuid4
 
 import pymupdf
 
+import pdf_readback
 from diagnostics import atomic_json, read_json
 from pdf_optimization_receipt import ALGORITHM, validate_pdf_optimization
 from recovery import Chain, LIMIT, exclusive, hash_file
@@ -180,6 +181,10 @@ def sealed_optimization(folder, layout):
     try:
         node = Chain.locate(folder.parent, folder.name).verify(sealed_run=folder.name)
         config = node["identity"]["config"]
+        if layout.get("layout_receipt_schema") == pdf_readback.SCHEMA:
+            required = {"chain.json", "result.json", "run-receipt.json", *layout["readback_inputs"]}
+            if node["outcome"] != "layout_ready" or not required <= node["seal"].keys():
+                raise ValueError("Missing sealed PDF readback inputs")
         if "pdf_optimization" not in config:
             return None, None
         job = read_json(folder/"run-receipt.json", LIMIT)
@@ -209,12 +214,13 @@ def validate_finishing_receipt(folder, layout):
     if not isinstance(finishing_data, dict):
         raise ValueError("Finishing layout receipt is malformed")
     layout_schema = layout.get("layout_receipt_schema")
-    if layout_schema is not None:
+    current = pdf_readback.protocol(folder, layout, finishing_data)
+    if layout_schema is not None and not current:
         if layout_schema != FINISHING_RECEIPT_SCHEMA:
             raise ValueError(f"Unsupported layout_receipt_schema: {layout_schema!r}")
         if finishing_data.get("schema") != FINISHING_RECEIPT_SCHEMA:
             raise ValueError("Finishing layout receipt is missing matching schema version")
-    elif "schema" in finishing_data and finishing_data["schema"] != FINISHING_RECEIPT_SCHEMA:
+    elif not current and "schema" in finishing_data and finishing_data["schema"] != FINISHING_RECEIPT_SCHEMA:
         raise ValueError(f"Unsupported finishing.json schema: {finishing_data['schema']!r}")
     if "identifier_wrap_repairs" not in finishing_data or "identifier_wrap_skipped" not in finishing_data:
         raise ValueError("Finishing receipt is missing required identifier_wrap_repairs or identifier_wrap_skipped fields")
@@ -236,7 +242,8 @@ def validate_finishing_receipt(folder, layout):
             raise ValueError("Malformed skipped identifier wrap entry in finishing.json")
     expected, chain_digest = sealed_optimization(folder, layout)
     validate_pdf_optimization(finishing_data, layout, expected=expected)
-    return {"digest": digest, "repairs": repairs, "skipped": skipped, "optimization_chain": chain_digest}
+    return {"digest": digest, "repairs": repairs, "skipped": skipped, "optimization_chain": chain_digest,
+            "mapping": finishing_data["text_mapping"] if current else None}
 
 
 def validate_document_term_audit(folder, layout):
@@ -333,6 +340,8 @@ def check_digest(folder):
     layout = read_json(folder/"result.json",LIMIT)
     finishing = validate_finishing_receipt(folder, layout)
     inputs["finishing.json"] = finishing["digest"]
+    if finishing["mapping"] is not None:
+        inputs.update(layout["readback_inputs"])
     if finishing["optimization_chain"] is not None:
         inputs["chain.json"] = finishing["optimization_chain"]
     term_audit = validate_document_term_audit(folder, layout)
@@ -340,16 +349,30 @@ def check_digest(folder):
     return inputs
 
 
+def readback_record(folder, audit, inputs):
+    layout = read_json(folder/"result.json", LIMIT)
+    record = {"schema": 2, "run_id": folder.name, "inputs": inputs,
+              "checks_sha256": hash_file(audit/"review-checks.json"),
+              "job_sha256": hash_file(audit/"run-receipt.json")}
+    if layout.get("layout_receipt_schema") == pdf_readback.SCHEMA:
+        record.update(schema=pdf_readback.SCHEMA, readback=audit.name, source=layout["source_sha256"],
+                      pdfs={k: v["sha256"] for k, v in layout["files"].items()})
+    return record
+
+
 def bind_readback(folder, audit, inputs):
     if inputs != check_digest(folder):
         raise ValueError("Readback inputs changed during the check")
     # Use a per-check snapshot so later checks cannot change an earlier approval.
     ordinary(audit/"review-checks.json")
-    atomic_json(audit/"readback-binding.json", {
-        "schema": 2, "run_id": folder.name, "inputs": inputs,
-        "checks_sha256": hash_file(audit/"review-checks.json"),
-        "job_sha256": hash_file(audit/"run-receipt.json"),
-    })
+    record = readback_record(folder, audit, inputs)
+    if record["schema"] == pdf_readback.SCHEMA:
+        if (audit/"readback-binding.json").exists():
+            raise ValueError("Use a fresh independent readback directory")
+        layout = read_json(folder/"result.json", LIMIT)
+        mapping = read_json(folder/"finishing.json", LIMIT)["text_mapping"]
+        pdf_readback.verify_report(folder, layout, read_json(audit/"review-checks.json", LIMIT), mapping)
+    atomic_json(audit/"readback-binding.json", record)
 
 
 def reviewed_layout(folder, audit_id):
@@ -360,11 +383,10 @@ def reviewed_layout(folder, audit_id):
     ordinary(audit, directory=True)
     inputs = check_digest(folder)
     binding = read_json(audit/"readback-binding.json")
-    if binding.get("schema") != 2:
+    expected = readback_record(folder, audit, inputs)
+    if binding.get("schema") != expected["schema"]:
         raise ValueError("Run the local check again to bind the internal Job receipt")
-    if binding != {"schema": 2, "run_id": folder.name, "inputs": inputs,
-                   "checks_sha256": hash_file(audit/"review-checks.json"),
-                   "job_sha256": hash_file(audit/"run-receipt.json")}:
+    if binding != expected:
         raise ValueError("The review no longer binds to these PDFs and readback")
     jobs = [read_json(path/"run-receipt.json", LIMIT) for path in (folder, audit)]
     for name, job in zip(("internal layout", "independent readback"), jobs, strict=True):
@@ -392,10 +414,14 @@ def reviewed_layout(folder, audit_id):
     if wrap.get("status") != "CLEAN":
         raise ValueError("Independent readback identifier wrap status is not CLEAN")
     validate_recorded_term_audit(checks, term_audit)
+    if finishing["mapping"] is not None:
+        pdf_readback.verify_report(folder, layout, checks, finishing["mapping"])
     if (any(job["resource_mode"] != layout["resource_mode"] for job in jobs)
             or checks["resource_mode"] != layout["resource_mode"]):
         raise ValueError("The layout and Job receipts use different resource modes")
     pages = checks["pages"]
+    for n,row in enumerate(pages,1):
+        pdf_readback.require_intact_rows(n, row.get("fraction_repair_required"))
     if (not pages or not all(page["sheet_geometry"] and page["dual_left_text_match"]
                              and page["dual_right_text_match"] for page in pages)
             or not all(line["matches"] for line in checks.get("local_lines", ()))
@@ -432,6 +458,8 @@ def directory_identity(path):
 
 def matches_export(prior, identity):
     if (prior.get("status") not in ("prepared", "complete")
+            or prior.get("readback_sha256")!=identity.get("readback_sha256")
+            or (identity.get("schema") == 3 and prior.get("readback") != identity["readback"])
             or any(prior.get(key) != identity[key] for key in ("schema", "run_id", "result_sha256"))
             or Path(prior.get("directory", "")) != Path(identity["directory"])):
         return False
@@ -486,7 +514,13 @@ def export_reviewed(folder, audit_id, value, reserved):
         raise ValueError("Both reviewed PDFs require different names")
     for item in files.values():
         verify_pdf(Path(item["path"]), item, pages)
+    pdf_readback.require_fraction_geometry(layout)
     path = output_path(value)
+    current = binding["schema"] == pdf_readback.SCHEMA
+    if current and layout["status"] == "TEST_ONLY_LAYOUT_PRODUCED":
+        if folder.parent.name != "TEST_ONLY-work" or path != folder.parent.parent/"TEST_ONLY-exports":
+            raise ValueError("TEST_ONLY layouts require the isolated rehearsal directory")
+        reserved = [*reserved, folder.parent]
     receipts = folder/"exports"
     receipts.mkdir(exist_ok=True)
     ordinary(receipts, directory=True)
@@ -498,6 +532,9 @@ def export_reviewed(folder, audit_id, value, reserved):
                     for kind, item in files.items()}
         identity = {"schema": 1, "run_id": folder.name, "directory": str(final), "files": evidence,
                     "result_sha256": binding["inputs"]["result.json"]}
+        if current:
+            identity.update(schema=pdf_readback.SCHEMA, readback=audit_id,
+                            readback_sha256=hash_file(folder/audit_id/"readback-binding.json"))
         prior = read_json(receipt) if receipt.is_file() else None
         if os.path.lexists(final):
             if prior is None or not matches_export(prior, identity):
@@ -526,6 +563,8 @@ def export_reviewed(folder, audit_id, value, reserved):
                         verify_pdf(target, item, pages)
                     if set(stage.iterdir()) != {stage/name for name in names}:
                         raise ValueError("The staged bundle has unexpected files")
+                    if current and reviewed_layout(folder, audit_id)[2] != binding:
+                        raise ValueError("Readback changed during delivery")
                     atomic_json(receipt, {**identity, "readback": audit_id, "status": "prepared",
                                           "directory_identity": directory_id, "staging": str(stage)})
                 # The ordinary path rename needs the stage pin released. Keep

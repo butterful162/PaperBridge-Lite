@@ -13,6 +13,7 @@ import pymupdf as pdf
 import numpy as np
 from PIL import Image, ImageDraw
 
+import pdf_readback
 from delivery import validate_document_term_audit, validate_finishing_receipt
 from run import sha, write
 from native_regions import occurrences
@@ -205,8 +206,11 @@ def main():
             "verified":len(proof["matches"]),
             "skips":{side:skip_counts(proof["skipped"],side) for side in sides},
         }
-    with pdf.open(source) as original,pdf.open(paths["zh"]) as zh,pdf.open(paths["en-zh"]) as dual:
+    mapping = finishing.get("mapping")
+    with pdf_readback.reference(source, mapping, checks) as original, pdf.open(paths["zh"]) as zh, pdf.open(paths["en-zh"]) as dual:
         checks["pages"]=scopes(original,zh,dual,data["bibliography_bypass"])
+        if mapping is not None:
+            pdf_readback.inspect(folder, data, plan, mapping, checks, original, zh, dual, pix, compare)
         checks["caption_boundaries"] = read_caption_boundaries(original, zh, dual, plan)
         checks["actual_protected_regions"]=[]
         for key,items in plan.get("regions",{}).items():
@@ -219,11 +223,11 @@ def main():
                 checks["actual_protected_regions"].append({
                     "page":n,**item,
                     "mono_pixels":compare(pix(a,box),pix(b,box)),
-                    "dual_pixels":compare(pix(a,box),pix(c,right,offset=w)),
+                    "dual_pixels":compare(pix(a,box),pdf_readback.protected_pix(a,c,box,w,pix)),
                     "mono_text_matches":normalized(a.get_text(clip=box))==normalized(b.get_text(clip=box)),
                     "dual_text_matches":normalized(b.get_text(clip=box))==normalized(c.get_text(clip=right)),
                 })
-        if live:
+        if live or (mapping is not None and "translation-plan.json" in data["readback_inputs"]):
             translation_plan=json.loads((folder/"translation-plan.json").read_text(encoding="utf-8"))
             reviewed=json.loads((folder/"reviewed.json").read_text(encoding="utf-8"))
             checks["local_lines"]=[]
@@ -245,6 +249,8 @@ def main():
             if re.match(r"^\s*(Fig\.?\s*\d+|Table\s*\d+)",a,re.I):
                 counts["figure_table_prefix_responses"]+=1
     checks["wire_checks"]=dict(counts)
+    if mapping is not None:
+        pdf_readback.verify_report(folder, data, checks, mapping)
     sheets(folder,source,paths["zh"],paths["en-zh"],live=live)
     write(folder/"pdf-checks.json",checks)
     if args.review_checks is not None:

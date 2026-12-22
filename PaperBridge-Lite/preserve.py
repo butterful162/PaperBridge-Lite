@@ -2805,7 +2805,7 @@ def finish(translated, source, plans, whole, outputs, folder, refusals, *, live=
             caption_clearances=caption_clearances, demo_mode=not live,
             identifier_repairs=identifier_repairs, identifier_skipped=identifier_skipped,
             translated_texts=translated_texts)
-    result={"schema": 2}
+    result={"schema": 3}
     if caption_clearances:
         result["caption_clearances"] = caption_clearances
     result["identifier_wrap_repairs"] = identifier_repairs
@@ -2816,6 +2816,10 @@ def finish(translated, source, plans, whole, outputs, folder, refusals, *, live=
     bibliography = {n:[tuple(box) for role,box,_ in entries if role=="bibliography"]
                     for n,entries in plans.items()}
     with pdf.open(source) as original,pdf.open(temp) as zh:
+        from pdf_text_mapping import repair_text_mapping
+
+        result["text_mapping"] = {"left": repair_text_mapping(original),
+                                  "mono_right": repair_text_mapping(zh)}
         with pdf.open() as dual:
             for sp,zp in zip(original,zh,strict=True):
                 w,h=sp.rect.width,sp.rect.height
@@ -2823,10 +2827,12 @@ def finish(translated, source, plans, whole, outputs, folder, refusals, *, live=
                 page.show_pdf_page(pdf.Rect(0,0,w,h),original,sp.number)
                 page.show_pdf_page(pdf.Rect(w,0,2*w,h),zh,zp.number)
             rebuild_links(source,dual,regions,whole,("left","right"),bibliography)
-            dual.set_metadata({"title":f"{source.stem} - {label} English and Chinese","subject":subject})
+            dual.set_metadata({"title":f"{source.stem} - {label} English and Chinese","subject":subject,
+                         "producer":"PaperBridge-Lite/3"})
             dual.save(outputs[1],garbage=4,deflate=True)
         rebuild_links(source,zh,regions,whole,("mono",),bibliography)
-        zh.set_metadata({"title":f"{source.stem} - {label} Chinese","subject":subject})
+        zh.set_metadata({"title":f"{source.stem} - {label} Chinese","subject":subject,
+                         "producer":"PaperBridge-Lite/3"})
         zh.save(outputs[0],garbage=4,deflate=True)
         for name,path,sides in (("mono",outputs[0],("mono",)),
                                 ("dual",outputs[1],("left","right"))):

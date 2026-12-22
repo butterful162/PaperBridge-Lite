@@ -615,7 +615,9 @@ def run(source, profile, folder, probe_pages=None, accent=None, live=False, repa
     if optimize_pdf:
         result["task_options"]["pdf_optimization"] = PDF_OPTIMIZATION
     if not probe_pages:
-        result["layout_receipt_schema"] = 2
+        from pdf_readback import layout_inputs
+        result["layout_receipt_schema"] = 3
+        result["readback_inputs"] = layout_inputs(folder, live)
         result["finishing_sha256"] = sha(folder / "finishing.json")
         audit = folder / "document-term-audit.json"
         if not live:
