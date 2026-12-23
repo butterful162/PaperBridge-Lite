@@ -1,4 +1,4 @@
-# Review and recover a task / 复核与恢复
+# PaperBridge-Lite v0.1.0-beta.5 · Review and recovery / 复核与恢复
 
 ## Optional PDF optimization / 可选 PDF 优化
 
@@ -69,27 +69,29 @@ When an earlier task completed at candidate rejection, an Agent or reviewer can 
 - `prior_sha256` with the SHA-256 of both `reviewed.json` and `rejected.json` in that run.
 - `local_repairs` keyed by each exact rejected source unit. Each value supplies `source_page` (one-based), `source_anchors` (actual phrases readable on that page) and `target` (complete corrected Chinese). Optional `source_with_spaces` may document an original PDF spacing correction. Only whitespace changes are allowed.
 
-旧任务必须真实结束于候选拒绝，已审阅及被拒单元共同覆盖重新收集的范围。`local_repairs` 必须对应全部被拒单元。请对照原页核实数字、术语、上下文和公式占位，保留前序任务。命令会重新验签并再次验证译文，用 0 次模型调用进行排版。
+旧任务必须真实结束于候选拒绝，已审阅及被拒单元共同覆盖重新收集的范围。`local_repairs` 必须对应全部被拒单元。请对照原页核实数字、术语、上下文和公式占位，保留前序任务。命令会重新核验来源及摘要并再次验证译文，用 0 次模型调用进行排版。
 
 ```powershell
-& $py -B $entry resume $paper .\continuation.json --run-id paper-resumed
-& $py -B $entry check paper-resumed
+& $py -B $entry resume $paper .\continuation.json --low-memory --run-id paper-resumed
+& $py -B $entry check paper-resumed --low-memory
 ```
+
+**Keep all three inputs at their original paths with unchanged contents:** the original PDF, the prior task (including its chain records where present) and the external correction JSON. Keep the new task and its `work/.recovery` records too. The supervisor seals a new offline root with `chain.json`, `continuation.json` and `approved-plan.json`. These bind the review and regenerated scope. They grant no SIWC sending rights. Moving or editing inputs can block a later check or export. Restore exact originals from your backup if needed. Never recreate missing seals manually.
+
+**原件、原任务及外部人工校订 JSON 的路径和内容均不得改变。** 新任务和 `work/.recovery` 也要保留。离线编审单独封存，没有发送许可。材料变动会阻断后续复核及导出。有备份时按原路径恢复原字节，不手工补写封存。实际阅读双版后可执行 `& $py -B $entry export paper-resumed --reviewed READBACK_ID --output-dir ".\译文 输出"`，替换为本次回读 ID。
 
 Add the same `--protect-regions` argument to `resume` if the task uses a reviewed region manifest. When a network or quota failure leaves incomplete results, retain the approved cache and original evidence. A later newly authorized run with the same paper, account/workspace registration, model and policy can reuse matching candidates. A complete offline continuation requires the full candidate inventory and a real rejection receipt.
 
 ## Layout review / 排版复查
 
-The CLI exposes plan, guarded translation, reviewed continuation and final-file readback. A human or Agent establishes L1, L2 or L3 from the files. When a local drawing is displaced, compare the original and both outputs, preserve the parent files and verify a narrowly scoped native correction in each format. Recompute output identities and repeat independent readback and visual review. This release has no generic PDF drawing repair command. L2 needs separate authorization and a complete Chinese note for the retained passage. If essential content cannot be safely preserved, stop delivery and retain the evidence.
+For v3 layouts keep `finishing.json`, `document-term-audit.json`, the plan, scope, PDFs and per-check evidence together. Examine `REVIEW_TARGETS` and both actual PDFs. Missing evidence, unresolved identifier wraps or blocking terminology findings prevent verified export. An identified `fraction_repair_required` finding blocks delivery. Preserve the parent and inspect the affected page against the original. An existing qualified pair can be re-exported with its own approval. For a damaged layout retain the evidence and wait for a supported repair or use a separately authorized new task. Editing a PDF invalidates its binding. There is no public M02 repair or M03 centralized approval command.
 
-局部排版修复需要 Agent 或人工核对原件，并针对实际 PDF 处理。保留原候选和执行回执，分别验证两种输出，更新修订件身份并重新回读和渲染。通用入口没有自动移动公式或替换局部绘制的命令。
-
-For beta.3, the independent check requires the bound `finishing.json` and `document-term-audit.json`. The per-readback `review-checks.json` and `REVIEW_TARGETS` carry the same terminology notes. Review advisory notes against the page. A blocking term finding, incomplete receipt, changed digest, or unresolved `identifier_wrap_skipped` prevents verified export. Keep the source and run evidence together when investigating a block.
-
-beta.3 的独立回读要求绑定排版和术语审校回执。非阻断提示同步到回读文件及最终审核目标。阻断级术语问题、缺失或被改动的回执、未解决的标识符断行均会阻止验证导出。
+保留排版、术语、计划、保护区、原件和双版回读证据。核查术语提示并阅读实物。缺失证据、阻断级术语问题、未解决的标识符断行或已识别的分式错排均阻断交付。按报告页码对照原件，保留父布局。已有合格版本可使用其自身审核记录重导。损坏的布局应等待受支持的修复，或另行授权新任务。手改 PDF 会使绑定失效。公开版无 M02 自动回填或 M03 集中审核。
 
 ## Continuation and review handoff
 
-The production entry `continue PARENT_RUN_ID` checks the sealed plan and its original ordered witness, then uses the same model and effort. A pending remote request needs a new user SEND. Use `--offline-only` when all reviews are available. The entry completes independent readback and emits `REVIEW_TARGETS`, and accepts `--output-dir` for subsequent reviewed export. Keep beta.2 tasks, caches and reviewed exports with the beta.2 installation. The beta.3 candidate policy and receipts have new identities. An unproven order change is blocked. The public build supports interrupted-task continuation and re-export of a qualified review.
+The production entry `continue PARENT_RUN_ID` checks the sealed plan and its original ordered witness, then uses the same model and effort. A pending remote request needs a new user SEND. Use `--offline-only` when all reviews are available. The entry completes independent readback and emits `REVIEW_TARGETS`, and accepts `--output-dir` for subsequent reviewed export. Keep old tasks and caches with the installation that created them. An unproven order change is blocked. The public build supports interrupted-task continuation and re-export of a qualified review.
 
 Targeted fixes may see only the selected source unit with its feedback. Review sentence continuations around page/column breaks, crops, formulas and figures. Episode-specific fixes require source evidence.
+
+中断恢复使用 `& $py -B $entry continue PARENT_RUN_ID --offline-only --run-id paper-child`，替换为最新未完成任务 ID。该命令继承资源模式。审校不完整时会停止。仅经本人批准才去掉 `--offline-only` 发起联网续作，并由本人重新输入 SEND。成功后自动回读，按实际审核结果决定导出。

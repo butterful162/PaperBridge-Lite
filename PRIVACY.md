@@ -1,4 +1,4 @@
-# PaperBridge-Lite Beta privacy / 隐私说明
+# PaperBridge-Lite v0.1.0-beta.5 privacy / 隐私说明
 
 ## Before signing in or sending a document
 
@@ -28,6 +28,8 @@ local PDF libraries and Poppler. Its layout receipt records file digests,
 the per-format result and fallback reasons. It adds no network request to
 the translation and review flow.
 
+Offline `resume` stores a copy of the reviewed material, the source snapshot, original paths, digests, plan and prior-task references. Keep the original PDF, previous task and external correction JSON unchanged at their original paths while checks or exports are needed. Keep the recovery index and private logs local. Deleting these inputs can prevent re-export. A reviewed offline root has no authority to send a document.
+
 Drafts, reviewed translations, evidence logs and resulting PDFs can contain
 paper text and stay in the local Beta work and cache directories. Delete the
 relevant local task or cache when you no longer need it. The account registration,
@@ -55,6 +57,8 @@ the application in ChatGPT Settings. Its usage is visible in
 
 可选 PDF 优化在本机使用 PDF 库和 Poppler 处理新排版。排版回执记录文件哈希、
 双格式结果和回退原因。优化步骤不会增加翻译或审核的网络请求。
+
+离线 `resume` 保存校订材料副本、原件快照、原始路径、摘要、冻结计划与原任务关联。仍需回读、导出或重导时，原件、原任务和外部校订文件必须保持原路径和内容。保留恢复索引，不公开工作目录及日志。离线编审任务没有联网发送权限。
 
 译文、抽取文本、证据和 PDF 存在本地 Beta 任务目录或缓存，用户可按需删除。
 账户注册、身份及令牌由当前 Windows 用户的 DPAPI 加密，存于

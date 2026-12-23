@@ -1,4 +1,4 @@
-# Third-party notices
+# PaperBridge-Lite v0.1.0-beta.5 · Third-party notices
 
 Project-owned source is licensed under AGPL-3.0-only. LICENSE contains the
 unmodified FSF license text. Third-party material remains subject to its
@@ -16,7 +16,12 @@ applicable notices and terms.
 | Fonts and CMaps | Official [BabelDOC asset path](https://github.com/funstory-ai/BabelDOC-Assets). Noto, Source Han, LXGW, Klee and MaruBuri have OFL notices in their source distributions. For GoNotoKurrent, verify the notice for the exact font. |
 | Layout weights | The BabelDOC 0.7.1 model is fetched during warmup. The [ONNX distribution](https://huggingface.co/wybxc/DocLayout-YOLO-DocStructBench-onnx) labels it Apache-2.0. The [DocLayout-YOLO code](https://github.com/opendatalab/DocLayout-YOLO) is AGPL v3. |
 
-Python dependency notices remain in their upstream distributions. This source
+The [Windows x64 lock](PaperBridge-Lite/requirements-win-x64.lock) identifies 128 Python distributions by version and SHA-256. Install from PyPI or a matching local wheelhouse. Consult each distribution's license files and metadata. For ffmpy, flatbuffers, gradio-client and the two Tencent Cloud SDK wheels, consult upstream terms as well. The checked wheels declare licenses in metadata without a separate license file. Peewee includes its license text. The lock is unchanged from beta.4.
+
+CPython is supplied separately under the [Python license](https://docs.python.org/3.12/license.html). BabelDOC warmup retrieves external resources, including tokenizer data. Check the exact resource terms before redistribution or embedding. This inventory grants no separate redistribution rights. Tests generate local fixtures, including synthetic font programs with fontTools.
+
+公开源码包未捆绑运行时、wheel、字体、CMap、模型权重、分词资源或用户文档。安装或预热所需资源分别适用各自的许可。再发行前须核实具体文件及附带声明。
+ This source
 release does not carry fonts, CMaps, tokenizer resources, model weights,
 executables or papers. PDF source material and translations retain their own rights.
 

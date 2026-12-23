@@ -1,6 +1,16 @@
 # Changelog
 
-## v0.1.0-beta.4 — Windows x64 release candidate
+## v0.1.0-beta.5 — Windows x64 local release candidate
+
+- Verify region isolation on fresh source pages. Suppress a nested refusal only with full, single-region proof and retain its audit evidence.
+- Recover proven prose and caption word boundaries while preserving raw collection keys. Protect numbers, dimensions, percentages, technical identifiers and unit-specific marker permissions.
+- Repair unambiguous missing Unicode mappings in output copies. Normalize the bilingual right viewport in memory and validate both PDFs against v3 evidence.
+- Block export on recognized broken indexed fractions. Seal offline reviewed continuations and bind the original, prior task, external corrections and frozen plan through export.
+- Keep the existing SIWC installation, consent, cache and optional lossless optimization contracts. No new runtime dependencies.
+
+加强保护区验证、正文和题注词界恢复、数字与公式保护、缺失字体映射及双版独立回读。检测到受支持的双行分式损坏时阻断导出。离线编审续作现可按 v3 协议封存和回读。依赖锁保持不变。
+
+## v0.1.0-beta.4 — Windows x64 prerelease
 
 - Add opt-in lossless PDF size optimization for new SIWC translations and offline demos. Default layout and continuation retain their existing behavior.
 - Require exact image pixels across three renderers at three resolutions, stable native glyphs and extraction, and equivalent document structure and diagnostics.
