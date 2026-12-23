@@ -353,3 +353,65 @@ class ReadbackTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"Immutable task evidence|sealed plan"):
             self.export()
         self.absent()
+
+    def test_reviewed_resume_freezes_local_plan_without_subscription(self):
+        import os
+        import run
+        from recovery import Chain, load_plan
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            prior = root/"work/rejected"
+            prior.mkdir(parents=True)
+            source, material = root/"original.pdf", root/"review.json"
+            unit = "The output is correct."
+            with pdf.open() as doc:
+                doc.new_page().insert_text((50, 80), unit)
+                doc.save(source)
+            digest = hash_file(source)
+            atomic_json(prior/"translation-plan.json", {"source_sha256": digest})
+            atomic_json(prior/"run-receipt.json", {"error": None, "exit_code": 1, "remaining_at_job_close": []})
+            atomic_json(prior/"reviewed.json", {})
+            atomic_json(prior/"rejected.json", {unit: "numbers_changed"})
+            review = {"source_sha256": digest, "prior_run": prior.name,
+                      "prior_sha256": {k: hash_file(prior/k) for k in ("reviewed.json", "rejected.json")},
+                      "local_repairs": {unit: {"source_page": 1, "source_anchors": [unit], "target": "输出正确。"}}}
+            atomic_json(material, review)
+            scope = {"regions": {}, "refused": [], "bibliography_ambiguous": []}
+
+            def collect(service, *args):
+                service.observed[unit] = None
+                return ()
+
+            def supervise(folder, command, **kwargs):
+                self.assertNotIn("PAPERBRIDGE_INTERNAL_SIWC_APPROVAL", os.environ)
+                self.assertIn("--worker", command)
+                with patch("run.with_service", collect):
+                    _, _, usage = run.live_candidates(source, folder, source, "1", "", None, None, [], (),
+                        continuation=review, scope=scope, resource=LOW_MEMORY)
+                self.assertEqual(usage["model_calls"], 0)
+                return False  # Stop before layout. Never manufacture a delivery receipt.
+
+            args = ["run", str(source), "--live", "--reviewed-continuation", str(material),
+                    "--run-id", "local", "--low-memory"]
+            with (patch.dict(os.environ), patch.object(sys, "argv", args), patch("run.HERE", root),
+                  patch("run.supervise", supervise), patch("siwc.Sessions", side_effect=AssertionError)):
+                self.assertEqual(run.main(), 2)
+            folder = root/"work/local"
+            chain = Chain.locate(folder.parent, folder.name)
+            node = chain.verify(sealed_run=folder.name)
+            config = node["identity"]["config"]
+            self.assertIs(config["online"], False)
+            self.assertEqual(config["continuation_sha256"], hash_file(material))
+            self.assertEqual(config["prior_run"], prior.name)
+            frozen = load_plan(folder, run.translation_policy(), config["cache_identity"])
+            self.assertEqual(frozen["logical"], [unit])
+            self.assertEqual(frozen["scope"], fingerprint(scope_identity(scope)))
+            self.assertEqual(frozen["layout_plan"], fingerprint(read(folder/"translation-plan.json")))
+            for name in ("approved-plan.json", "continuation.json", "chain.json"):
+                path = folder/name
+                data = path.read_bytes()
+                path.unlink()
+                with self.assertRaises((OSError, ValueError)):
+                    chain.verify(sealed_run=folder.name)
+                path.write_bytes(data)

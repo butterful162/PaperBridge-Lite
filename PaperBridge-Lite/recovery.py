@@ -23,7 +23,7 @@ PARENT_FILES = ("chain.json","approved-plan.json","checkpoint.json","attempts.js
                 "rejected.json","translation-usage.json","translation-plan.json","scope.json","result.json",
                 "collect.jsonl","model-events.jsonl","validated-wire.json","recovery-preflight.json",
                 "offline-wire-order.json","wire-order.json","document-terms.json","document-term-audit.json",
-                "candidate-layout-normalizations.jsonl")
+                "candidate-layout-normalizations.jsonl","continuation.json")
 ZERO = {"model_calls":0,"model_calls_without_usage":0,"input_tokens":0,"output_tokens":0,"total_tokens":0}
 ID = re.compile(r"[A-Za-z0-9_-]{1,50}")
 ATTEMPT_STATES = {"prepared","not_sent","in_flight","provider_failed","provider_completed"}
@@ -203,6 +203,30 @@ class Chain:
 
     def previous(self,index):
         return combined(self.work,[n["run_id"] for n in index["nodes"]])
+
+
+def reviewed_origin(work, name, source_sha256):
+    """Anchor a local review to its rejected task without extending the sending chain."""
+    prior = run_path(work,name)
+    plan = read_json(prior/"translation-plan.json",LIMIT)
+    if plan.get("source_sha256") != source_sha256 or (prior/"result.json").exists():
+        raise ValueError("Review requires a rejected task for this source")
+    files = ("run-receipt.json","translation-plan.json","reviewed.json","rejected.json")
+    origin = {key:hash_file(prior/key) for key in files}
+    usage = optional_record(prior/"translation-usage.json",LIMIT)
+    if ((prior/"chain.json").exists() or (prior/".worker.lock").exists()
+            or Chain(work,name).index.exists() or (prior/"approved-plan.json").exists()
+            or str(usage.get("backend","")).startswith("siwc-")):
+        node = Chain.locate(work,name).verify(sealed_run=name)
+        if (node["identity"]["config"]["cache_identity"]["source_sha256"] != source_sha256
+                or not {*files,"approved-plan.json"} <= node["seal"].keys()):
+            raise ValueError("Invalid sealed review origin")
+        origin["prior_seal"] = fingerprint(node["seal"])
+    return origin
+
+
+def reviewed_identity(source_sha256, continuation):
+    return {"source_sha256":source_sha256, "reviewed_continuation":fingerprint(continuation)}
 
 
 def outcome(folder):

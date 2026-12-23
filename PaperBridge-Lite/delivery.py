@@ -15,7 +15,7 @@ import pymupdf
 import pdf_readback
 from diagnostics import atomic_json, read_json
 from pdf_optimization_receipt import ALGORITHM, validate_pdf_optimization
-from recovery import Chain, LIMIT, exclusive, hash_file
+from recovery import Chain, LIMIT, exclusive, hash_file, reviewed_identity, reviewed_origin
 
 
 def ordinary(path, *, directory=False):
@@ -185,6 +185,21 @@ def sealed_optimization(folder, layout):
             required = {"chain.json", "result.json", "run-receipt.json", *layout["readback_inputs"]}
             if node["outcome"] != "layout_ready" or not required <= node["seal"].keys():
                 raise ValueError("Missing sealed PDF readback inputs")
+        if config.get("reviewed_continuation") or layout.get("task_options", {}).get("reviewed_continuation"):
+            digest = layout["source_sha256"]
+            material = read_json(folder/"continuation.json", LIMIT)
+            prior = material["prior_run"]
+            frozen = read_json(folder/"approved-plan.json", LIMIT)
+            if (layout.get("layout_receipt_schema") != pdf_readback.SCHEMA
+                    or layout["status"] != "REAL_LAYOUT_PRODUCED" or layout["real_model_calls"] != 0
+                    or layout["task_options"]["reviewed_continuation"] is not True
+                    or config.get("reviewed_continuation") is not True or config["online"] is not False
+                    or "continuation.json" not in node["seal"] or config["prior_run"] != prior
+                    or hash_file(config["source_path"]) != digest or material["source_sha256"] != digest
+                    or hash_file(config["continuation_path"]) != config["continuation_sha256"]
+                    or config["prior_evidence"] != reviewed_origin(folder.parent,prior,digest)
+                    or not frozen["identity"] == config["cache_identity"] == reviewed_identity(digest,material)):
+                raise ValueError("Reviewed continuation evidence changed")
         if "pdf_optimization" not in config:
             return None, None
         job = read_json(folder/"run-receipt.json", LIMIT)
@@ -346,6 +361,9 @@ def check_digest(folder):
         inputs["chain.json"] = finishing["optimization_chain"]
     term_audit = validate_document_term_audit(folder, layout)
     inputs["document-term-audit.json"] = term_audit["sha256"]
+    if layout.get("layout_receipt_schema") == pdf_readback.SCHEMA and layout.get("task_options", {}).get("reviewed_continuation"):
+        for name in ("chain.json", "continuation.json"):
+            inputs[name] = hash_file(folder/name)
     return inputs
 
 

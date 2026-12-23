@@ -402,6 +402,10 @@ def live_candidates(source, folder, working, pages, accent, api, layout, replace
         all_translations, reuse = resume_candidates(source, HERE/"work", continuation, logical, policy)
         usage = {"model_calls": 0, "input_tokens": 0, "output_tokens": 0,
                  "local_repairs": len(continuation["local_repairs"]), **reuse}
+        from recovery import make_plan, reviewed_identity
+        identity = reviewed_identity(layout_plan["source_sha256"], continuation)
+        frozen = make_plan(logical,inputs,batches,context,scope,layout_plan,policy,identity)
+        write(folder/"approved-plan.json", frozen)
         write(folder/"continuation.json", continuation)
         write(folder/"reviewed.json", all_translations)
         write(folder/"translation-usage.json", usage)
@@ -700,7 +704,9 @@ def execute(args,parser,stack):
         repairs = spec["splits"]
     continuation = None
     if args.reviewed_continuation:
-        continuation = json.loads(args.reviewed_continuation.read_text(encoding="utf-8-sig"))
+        material = args.reviewed_continuation.resolve(strict=True)
+        raw = material.read_bytes()
+        continuation = json.loads(raw.decode("utf-8-sig"))
         if not args.live or continuation["source_sha256"] != sha(source):
             parser.error("Continuation must identify the current live source")
     profile = json.loads(args.profile.read_text(encoding="utf-8")) if args.profile else None
@@ -729,6 +735,8 @@ def execute(args,parser,stack):
         index = stack.enter_context(chain.locked())
         parent = chain.head(index,args.continue_from)
         config = dict(parent["identity"]["config"])
+        if config.get("reviewed_continuation"):
+            parser.error("A local reviewed task cannot authorize subscription recovery")
         config.pop("pdf_optimization", None)
         if sha(source)!=config["cache_identity"]["source_sha256"]:
             raise ValueError("Recovery original SHA-256 changed")
@@ -815,7 +823,22 @@ def execute(args,parser,stack):
                           "wire_order_schema":WIRE_ORDER_SCHEMA,"document_term_schema":DOCUMENT_TERM_SCHEMA}
                 if optimize_pdf:
                     config["pdf_optimization"] = PDF_OPTIMIZATION
-    if not (online or args.continue_from) and (optimize_pdf or
+    if continuation is not None:
+        from recovery import reviewed_identity, reviewed_origin
+        chain = Chain(HERE/"work",args.run_id)
+        digest, prior = continuation["source_sha256"], continuation["prior_run"]
+        config = {"cache_identity":reviewed_identity(digest,continuation), "source_path":str(source),
+                  "resource_mode":resource.name, "repairs":repairs, "bound_regions":list(bound_regions),
+                  "online":False, "reviewed_continuation":True, "prior_run":prior,
+                  "prior_evidence":reviewed_origin(chain.work,prior,digest),
+                  "continuation_path":str(material), "continuation_sha256":sha256(raw).hexdigest()}
+        if args.worker:
+            stack.enter_context(exclusive(folder/".worker.lock",create=False))
+            if chain.worker_identity(folder)["config"] != config:
+                parser.error("Reviewed continuation differs from the supervised task")
+        else:
+            stack.enter_context(chain.locked(create=True))
+    elif not (online or args.continue_from) and (optimize_pdf or
                                                args.worker and (folder/"chain.json").exists()):
         chain = Chain(HERE/"work",args.run_id)
         config = {"cache_identity":{"source_sha256":sha(source)},"source_path":str(source),
@@ -827,12 +850,12 @@ def execute(args,parser,stack):
                 parser.error("PDF optimization option differs from the supervised task")
         else:
             stack.enter_context(chain.locked(create=True))
-    if args.worker and recovery:
+    if args.worker and (recovery or continuation is not None):
         snapshot_dir = folder/"approved-source"
         snapshot_dir.mkdir()
         snapshot = snapshot_dir/source.name
         shutil.copyfile(source,snapshot)
-        if sha(snapshot)!=recovery["cache_identity"]["source_sha256"]:
+        if sha(snapshot)!=config["cache_identity"]["source_sha256"]:
             raise ValueError("The PDF changed after authorization")
         source = snapshot
         if not online:
