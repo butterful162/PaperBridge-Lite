@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <DebugType>none</DebugType>
+    <AssemblyName>PaperBridge-Lite</AssemblyName>
+    <OutputPath>bin/Release/</OutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);g2b-data/**;evidence/**</DefaultItemExcludes>
+    <ApplicationIcon>assets/PaperBridge.ico</ApplicationIcon>
+    <Version>5.0.0-rc.5</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="tests/**/*.cs;WindowEvidence.cs" />
+    <None Update="pdf_page.py" CopyToOutputDirectory="PreserveNewest" />
+    <Resource Include="assets/PaperBridge.ico" />
+  </ItemGroup>
+</Project>

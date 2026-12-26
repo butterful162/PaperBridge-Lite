@@ -1,0 +1,6 @@
+bin/
+obj/
+evidence/
+.dotnet/
+g1-data/
+g2b-data/

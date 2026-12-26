@@ -1,0 +1,10 @@
+{
+  "mode": "unsealed",
+  "version": "5.0.0-rc.5",
+  "app": "PaperBridge-Lite",
+  "work": "work",
+  "entry": "skills/paperbridge-lite/scripts/entry.py",
+  "python": "runtime/python/python.exe",
+  "base": "runtime/python/python.exe",
+  "assets": "runtime/babeldoc"
+}

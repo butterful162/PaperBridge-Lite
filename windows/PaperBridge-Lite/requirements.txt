@@ -1,0 +1,7 @@
+BabelDOC==0.7.1
+pdf2zh-next==2.10.2
+PyMuPDF==1.28.2
+pypdf==6.13.3
+numpy==2.5.0
+Pillow==11.3.0
+cryptography==49.0.0

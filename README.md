@@ -1,93 +1,46 @@
-# PaperBridge-Lite v0.1.0-beta.5 (RC_TEST_ONLY)
+# PaperBridge-Lite
 
-PaperBridge-Lite is an experimental, Agent-assisted tool for translating English research PDFs into Chinese. It writes a Chinese PDF and a side-by-side English–Chinese PDF. The target platform is Windows x64 with CPython 3.12. It uses the official Sign in with ChatGPT preview and the eligible usage of your own subscription. The CLI requires neither a Codex installation nor a separate API key.
+把英文论文 PDF 译成中文，保留一份可逐页对照的双语 PDF。Windows 桌面版把本地预检、逐篇授权、续译、语义审核和导出放在一个工作区内。
 
-This candidate strengthens figure and table isolation, checks nested regions, and recovers missing English word boundaries in prose and captions where the original supports the change. It can fill proven missing font mappings. Version 3 readback checks the frozen plan, source, protected regions and both PDFs. Detected damage to supported two-row indexed fractions blocks delivery. [Changelog](CHANGELOG.md) · [Recovery](RECOVERY.md)
+**Windows x64 · 5.0.0-rc.5 联网安装候选**　[安装与使用](docs/windows.md) · [发行说明](docs/release.md) · [构建与依赖](windows/packaging/README.md) · [English](#english)
 
-**Public scope** Only Sign in with ChatGPT (SIWC) subscription access is supported. Paid API access, automatic fraction restoration (M02) and centralized semantic review (M03) are unavailable. Review the actual PDFs even after successful readback. Live SIWC end-to-end validation is pending for this candidate.
+> GUI 源码与联网安装器仍在审核，尚无公开下载。安装器约 1.96 MiB，确认安装后还需从多个上游站点下载约 756 MiB。此版本没有离线包或便携包。需要原有命令行版，请使用 [v0.1.0-beta.5](https://github.com/butterful162/PaperBridge-Lite/releases/tag/v0.1.0-beta.5) 和 [CLI 中文指南](README_zh.md)。根目录的 `install.ps1` 用于旧 CLI。GUI 独立放在 [windows/](windows/)。
 
-## Install on Windows x64
+![双语阅读器在同一页并列展示英文和中文](docs/reader.png)
 
-Install 64-bit **CPython 3.12** and a trusted, complete Windows **Poppler** distribution, including its DLLs and data. Extract the source to a writable directory and run PowerShell there as a regular user.
+*两张图由 RC5 桌面程序的离线演示界面渲染。使用合成样稿，页面中的任务、金额和审核结果仅作演示。*
 
-On Windows without long paths enabled, use a short root on a local drive, such as `\PaperBridge-Lite`; longer paths can exceed limits in Windows or its dependencies.
+## 先预检，再决定是否翻译
 
-```powershell
-.\install.ps1 -Warmup -PopplerExe "PATH_TO_POPPLER\pdftoppm.exe"
-$py = ".\PaperBridge-Lite\.venv\Scripts\python.exe"
-$entry = ".\skills\paperbridge-lite\scripts\entry.py"
-& $py -B $entry doctor --low-memory
-```
+1. 在 **设置 → 后端与凭据** 选择可用的登录方式。Codex CLI 使用你的 ChatGPT 登录和适用额度。DeepSeek API 使用你自己的密钥，按供应商规则付费。
+2. 在 **新建翻译** 拖入 PDF，选后端与质量模式，点 **预检全部**。本地预检不调用翻译模型。请核对选文和无法处理的区域。
+3. 在 **预检与授权** 核对正式计划。只有在你有权发送内容、接受费用时才逐篇确认。确认后所选服务可能收到论文文本和上下文。批量任务按队列串行运行。
+4. 在 **对照阅读** 切换原文、中文版、双语版和对照视图。到 **导出中心** 选择版本与格式，按篇另存。导出的阅读版可能仍含英文或未审核的段落。
 
-Omit `-PopplerExe` if `pdftoppm.exe` is on PATH. Pass `-PythonExe` if Python is outside the Windows launcher. Paths may contain spaces or Chinese characters. The installer creates a local venv from hash-locked wheels. `-Warmup` fetches the pinned BabelDOC assets locally. An optional `-Wheelhouse` supplies an existing directory of matching wheels. To use the optional Codex Skill, include `-InstallSkill` and explicitly invoke `$paperbridge-lite-beta`. The installer refuses to overwrite an existing Skill of that name. [Dependencies and asset sources](THIRD_PARTY_NOTICES.md)
+| 质量模式 | Codex CLI 默认意图 | DeepSeek API 默认意图 |
+| --- | --- | --- |
+| 极速阅读 | 低推理，重点审校异常 | 关闭思考，仍全量审校 |
+| 日常精读 | 中推理，全量审校 | 开启思考，全量审校 |
+| 深度精审 | 高推理，精审及定修 | 开启思考，精审及定修 |
 
-`-Wheelhouse` supplies Python packages only. For offline installation, also stage the matching BabelDOC assets in `PaperBridge-Lite/home/.cache/babeldoc` and omit `-Warmup`. A first online warmup downloads resources. Check the interpreter, available resources and Poppler reported by doctor.
+模式是参数预设。模型能力可能限制可选项，以确认页为准。没有足够的真实长文计时数据可承诺完成时间或质量提升。
 
-Try `-InstallSkill -SkillsRoot ".\Separate Skills"` in a fresh directory. The default root is `$HOME\.agents\skills`. To uninstall the Skill, verify the binding in `local.json` and remove only this installation's `paperbridge-lite-beta` subdirectory. This leaves accounts, tasks and the virtual environment intact.
+## 中断与校对
 
-For an offline installation check, use a synthetic PDF. The demo substitutes text deterministically and remains a test layout, ineligible for regular export.
+有可用断点时，点 **核对恢复计划** 查看已完成部分、待补内容和累计用量，重新确认后再续译。若界面提供 **离线恢复回读** 可先尝试本地恢复。费用未决时先向供应商核账，避免重复付费。
 
-```powershell
-& $py -B $entry demo "SYNTHETIC.pdf" --low-memory --run-id sample-demo
-& $py -B $entry check sample-demo --low-memory
-```
+![语义审核界面列出三处校对点和证据入口](docs/review.png)
 
-## Plan, translate, and check
+*语义审核可以逐项核对。文件通过技术检查不代表译文准确。引用前请回看原文、数字、公式和图表。*
 
-With the Skill, select a PDF and ask for both translations in one message. For example, ask to translate a paper with GPT-6.2 Sol at High and save the pair to a chosen folder. The Agent checks local prerequisites and opens the normal interactive translation. An eligible existing session needs one native SEND. You enter it yourself; the Agent handles readback, actual PDF review, and export of an approved pair. A valid online continuation needs a new SEND. Offline continuation and re-export use existing local evidence.
+## 使用边界
 
-Omit `--reasoning-effort` or use `default` for the original service settings. `low` and `high` are qualified for `gpt-6.2-sol` through the official SIWC route, subject to the active account's model catalog and service acceptance. The synthetic qualification establishes request acceptance, while paper quality still requires actual review. [Qualification notes](REASONING_SIWC_zh.md)
+- 当前构建未签名，未在全新 Windows 环境完成全链路验证。请保持 Windows 安全防护开启。
+- 数据目录、备份限制、费用和价表到期处理见[使用指南](docs/windows.md)。不要公开上传文件、账本、密钥、缓存或含个人信息的日志。
+- 项目源码采用 [AGPL-3.0-only](LICENSE)。[GUI 第三方声明](windows/THIRD_PARTY_NOTICES.md) · [运行时许可说明](windows/packaging/THIRD_PARTY.md)。本项目独立开发，无供应商背书。
 
-```powershell
-$paper = "PATH_TO_PAPER.pdf"
-& $py -B $entry plan $paper --low-memory --run-id paper-plan
-```
+## English
 
-Stop to review selected text and scope. Run these online commands individually only after permission to submit the text.
+PaperBridge-Lite translates English research PDFs into Chinese and provides side-by-side PDFs. The Windows x64 GUI and web installer sources are under [windows/](windows/). Setup requires the VC++ v14 x64 runtime and fetches about 756 MiB from third-party sites after confirmation. No Windows installer or portable download is cleared for publication. The [existing CLI](CLI.md) remains on its own beta track.
 
-```powershell
-& $py -B $entry sign-in
-& $py -B $entry accounts
-& $py -B $entry models
-& $py -B $entry translate $paper --model "MODEL_FROM_LIST" --run-id paper-run --low-memory
-```
-
-Plan runs with zero model calls. Check `PaperBridge-Lite/work/paper-plan/scope.json` for refusals and inspect `collected-units.json` to verify the text selection before translating. Plan completion is a prompt to review scope. For translation, choose a model returned by `models` for your active account and workspace. Availability and limits depend on account, plan, region and official preview rules. When the interactive terminal displays the paper, data scope, endpoint and applicable limits, enter its exact `SEND` phrase yourself if you approve. [Official preview limitations](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations) · [Privacy and consent](PRIVACY.md)
-
-Use a fresh run ID for every attempt. An accepted layout writes the two PDFs under `PaperBridge-Lite/work/paper-run/pdf`. `check` verifies file identities, reads both outputs and renders page contact sheets. Compare the searchable PDFs with the original, especially headings, captions, equations, tables and bibliography. See [recovery and region protection](RECOVERY.md) for failures, reusing approved translations and manual checks.
-
-`sign-in --profile PROFILE` reauthorizes a saved registration shown by `accounts`. `sign-out` attempts remote revocation for the active registration and removes local tokens. Use `sign-out --profile PROFILE` for another saved registration. If remote revocation is unconfirmed, disconnect the app in ChatGPT Settings. Billing uses the connected account’s eligible plan only. The Beta has no paid API fallback. [Usage](https://chatgpt.com/settings/usage)
-
-## Recovery and export
-
-`translate` and `continue` run independent readback on success. For interruptions use `continue PARENT_RUN_ID` on the latest unfinished node. It inherits resource mode. Add `--offline-only` to stop unless every review is available. Any new online continuation requires your own fresh SEND.
-
-For a complete inventory with rejected candidates use offline `resume`, then run `check` separately. **Keep the original PDF, prior task directory and external reviewed JSON at their original paths with unchanged contents** for checks, export and re-export. Follow [Recovery](RECOVERY.md). Use the actual readback ID only after reviewing both files.
-
-## Optional lossless PDF size optimization
-
-The option is off by default. For a new translation, add `--optimize-pdf` to the usual `translate` command. With the optional Skill, explicitly request lossless size optimization for the paper. The common SIWC consent and SEND flow still applies. For an offline synthetic test, use `demo --optimize-pdf`. Recovery with `continue` uses the existing layout path.
-
-The three Windows Poppler executables `pdftoppm.exe`, `pdftocairo.exe` and `pdftotext.exe` must be available in the same bin directory for optimization. Each format is verified independently against its new, pre-compression layout. PyMuPDF, Poppler Cairo and Poppler Splash must match every pixel at 72, 144 and 216 DPI. The checks also cover native glyph identities, extracted and searchable text, encoded and decoded images, document structure and parser diagnostics. Each side keeps its original layout if the candidate fails a gate, the resources are unavailable or there is no saving. Independent readback binds the selected output and layout receipts.
-
-Multiple rendering passes can add substantial time. Savings vary with input and are measured against the new layout before compression. The existing compact path may produce a smaller file. Unused glyphs may be removed, so the available glyph set for subsequent PDF editing can be smaller. The option applies to new layouts. [Validation limits](RELEASE_NOTES.md)
-
-## Delivery levels and known limitations
-
-For an upgrade, extract into a new directory and keep the beta.4 installation and its tasks intact. Install independently and use a separate Skill root for validation. Switch back to the original entry to roll back. After moving tools or installation files, rerun doctor. An invalid explicit Poppler path must be corrected. A stale older record can fall back to a validated PATH candidate and reports that choice. Recreate a relocated venv with the installer if its Python launcher no longer works.
-
-- **L1** Complete Chinese prose and external captions, with original formulas, figure/table interiors and bibliography preserved. Review both actual PDFs before accepting.
-- **L2** After explicit approval, an Agent may retain a specific difficult source passage as native drawing and provide its complete Chinese translation and location in a note. This is a manual, task-specific option.
-- **L3** Stop delivery for material omissions, damaged content, serious translation errors or unresolved protection checks. Keep task evidence and validated candidates.
-
-These levels are review outcomes. The CLI reports candidate, check or blocked status. Complex formulas may have misplaced bars or accents. Tables, split captions and mixed-page bibliography can require manual scope checks. PDF extraction can join words and trigger candidate rejection. Chinese line breaks, whitespace and internal PDF jumps can differ. This Beta has limited real-paper coverage. Visual and semantic review remain necessary. The supported platform is the Windows x64 environment described above.
-
-A fresh external Windows host, the first full online install and a physical 8 GB device remain untested. User takeover of the native prompt in the actual Codex desktop host is pending final validation.
-
-[简体中文](README_zh.md) · [Changelog](CHANGELOG.md) · [License](LICENSE)
-
-## Choose a delivery directory
-
-Append `--output-dir ".\PDF Output"` to the usual translate command. The normal SIWC SEND is required as before. The entry runs independent readback with or without a custom destination and prints the review targets. Once the actual two PDFs have been reviewed, run `& $py -B $entry export RUN_ID --reviewed READBACK_ID --output-dir ".\PDF Output"` at the same entry. This publishes a two-PDF `RUN_ID` folder by a same-volume directory rename and writes the delivery receipt to the internal task. Use `export ... --output-dir PATH` to choose another destination without translation or authentication. An older layout needs a fresh local `check RUN_ID` to issue a review ID.
-
-Relative paths are based on the caller's directory. Use a direct local Windows path. A missing directory is created at export. Existing unrelated output bundles are preserved. Omit `--output-dir` to keep both checked PDFs in the internal task.
+Local preflight makes no translation requests. Confirming a paper can transmit text to an external service and consume your ChatGPT allowance via Codex CLI or incur DeepSeek API charges. Review interrupted jobs before resuming. Exports may be partial or unreviewed. Both views were rendered by the RC5 WPF application in offline demo mode using synthetic data. Builds are unsigned. Clean Windows installation and long-paper throughput remain unverified.

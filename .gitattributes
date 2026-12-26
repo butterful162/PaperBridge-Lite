@@ -1,0 +1,2 @@
+# Preserve reviewed Windows inputs and embedded license texts byte for byte.
+windows/** -text
