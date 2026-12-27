@@ -56,6 +56,15 @@ static partial class Windows
         }
         return false;
     }
+    // Match the union of the selected x64 modules' VC14 import tables.
+    // Some use 14.51 tools, so require the tested 14.52 line or later.
+    static void CheckVisualCpp(Func<string,string> versionOf){
+        foreach(var name in new[]{"msvcp140.dll","msvcp140_1.dll","vcruntime140.dll","vcruntime140_1.dll"}){
+            Version version;
+            Need(Version.TryParse(versionOf(name),out version)&&version>=new Version(14,52),
+                 "系统缺少或需要更新 "+name+"。请从微软安装或修复 Visual C++ v14 x64（14.52 及以上），然后重试。\n"+CppUrl);
+        }
+    }
     static void Prerequisites(){
         string ucrt=Path.Combine(Environment.SystemDirectory,"ucrtbase.dll");
         Need(Environment.Is64BitProcess&&File.Exists(ucrt)&&FileVersionInfo.GetVersionInfo(ucrt).FileBuildPart>=20348,
@@ -63,13 +72,10 @@ static partial class Windows
         string dot=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"dotnet");
         SafeDirectory(dot);
         Need(HasDesktop(dot),"请先从微软安装或修复 .NET Desktop Runtime 10 x64（10.0.10 或更新的 10.0 补丁），然后重试。\n"+DesktopUrl);
-        foreach(var name in new[]{"msvcp140.dll","vcruntime140.dll","vcruntime140_1.dll","concrt140.dll","vcomp140.dll"}){
+        CheckVisualCpp(name=>{
             string file=Path.Combine(Environment.SystemDirectory,name);
-            Version version;
-            Need(File.Exists(file)&&Version.TryParse(FileVersionInfo.GetVersionInfo(file).ProductVersion,out version)
-                &&version>=new Version(14,44,35208),
-                "请先从微软安装或更新 Visual C++ v14 x64 运行库，然后重试。\n"+CppUrl);
-        }
+            return File.Exists(file)?FileVersionInfo.GetVersionInfo(file).ProductVersion:null;
+        });
     }
     static void Progress(string text,Action action,bool cancellable=false){
         if(quiet){action();return;}
@@ -310,7 +316,7 @@ static partial class Windows
             cpp.LinkClicked+=delegate{Process.Start(CppUrl);};
             f.Controls.AddRange(new Control[]{box,browse,check,keep,terms,dot,cpp,
                 new Label{Text="当前用户安装。安装时另需下载约 "+Build.MiB+" MiB，建议预留 2 GB。",Left=24,Top=56,Width=490},
-                new Label{Text="请先安装微软 .NET 10 桌面运行时和 VC++ v14（均为 x64）。\n\n确认后将从上游站点获取程序依赖、符号字体和版面模型。中断可重新运行，卸载保留个人数据。也可从已有的完整本地文件安装。",Left=24,Top=177,Width=490,Height=115},
+                new Label{Text="请先安装微软 .NET 10 桌面运行时和 VC++ 14.52+（均为 x64）。\n\n确认后将从上游站点获取程序依赖、符号字体和版面模型。中断可重新运行，卸载保留个人数据。也可从已有的完整本地文件安装。",Left=24,Top=177,Width=490,Height=115},
                 new Button{Text="从本地文件安装…",DialogResult=DialogResult.Retry,Left=24,Top=365,Width=177,Height=41},
                 new Button{Text="确认并联网安装",DialogResult=DialogResult.OK,Left=333,Top=365,Width=181,Height=41,BackColor=Color.RoyalBlue,ForeColor=Color.White}});
             var result=f.ShowDialog();

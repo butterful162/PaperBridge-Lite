@@ -1,4 +1,4 @@
-Adobe CMaps / 5.0.0-rc.7
+Adobe CMaps / 5.0.0-rc.8
 
 BabelDOC JSON CMaps / Adobe original mapping data / ecd209bb8c9b7d9a4a7e58900df179cefb92abbb
 

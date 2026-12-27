@@ -1,6 +1,6 @@
 # Windows x64 构建、验证和替换依赖
 
-5.0.0-rc.7 审查候选。先读[站点和许可](THIRD_PARTY.md)、[上游源码](SOURCES.md)、[基础声明](NOTICES.txt)、[补编](SUPPLEMENT.txt)和 [Rust 声明](RUST_NOTICES.txt)。此构建生成一个混合联网安装器。公开分发要单独核定许可边界和源码提供方式。
+5.0.0-rc.8 审查候选。先读[站点和许可](THIRD_PARTY.md)、[上游源码](SOURCES.md)、[基础声明](NOTICES.txt)、[补编](SUPPLEMENT.txt)和 [Rust 声明](RUST_NOTICES.txt)。此构建生成一个混合联网安装器。公开分发要单独核定许可边界和源码提供方式。
 
 ## 从 windows 目录构建
 
@@ -50,7 +50,7 @@ if ($LASTEXITCODE) { throw 'First use check failed' }
 
 ## 修改和重封装
 
-按适用许可可以修改、调试和替换兼容组件。无需维护者私钥。直接换掉已封装的文件会触发完整性校验。RC7 不装配先前涉及的 libiconv、gettext、GLib、Cairo 或 FFmpeg DLL。以下提供源级替换实例的操作方法，不能据此认定所有 LGPL 义务已经满足。
+按适用许可可以修改、调试和替换兼容组件。无需维护者私钥。直接换掉已封装的文件会触发完整性校验。RC8 不装配先前涉及的 libiconv、gettext、GLib、Cairo 或 FFmpeg DLL。以下提供源级替换实例的操作方法，不能据此认定所有 LGPL 义务已经满足。
 
 1. 以 FreeType 为例，按 `conda.csv`、`recipes.csv`、`sources.csv` 获取匹配的原始包、配方、补丁和源码。使用兼容 Windows x64 ABI 的构建，按 FTL 保留许可、版权和修改说明，制作含 `Library/bin/freetype.dll` 的 .conda 输入。检查实际导入及依赖。
 2. 对包、库分别计算 SHA-256，更新 `online.lock.json` 的对应来源、大小和哈希及来源索引。仅供自己本地验证的自建包应使用自己的目录和 `/prepare`，保持原有受限网络来源策略，禁止在公共构建里指向没有实际依据的地址。在 `runtime.sha256` 同步更新 `app/runtime/poppler/freetype.dll` 和 `app/runtime/python/Lib/site-packages/freetype/libfreetype.dll`，关联依赖如有变化也须相应更新。

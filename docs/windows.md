@@ -15,7 +15,7 @@
 从项目 Releases 选同一版本的文件和 `SHA256SUMS.txt`。例如在下载目录打开 PowerShell，用以下命令计算源码文件的 SHA-256。核对同一行中的完整 64 位摘要，大小写不影响比较。验证联网安装器时改用同版 EXE 文件名。
 
 ~~~powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath '.\PaperBridge-Lite-5.0.0-rc.7-source.zip'
+Get-FileHash -Algorithm SHA256 -LiteralPath '.\PaperBridge-Lite-5.0.0-rc.8-source.zip'
 ~~~
 
 摘要不一致就停止。哈希只能核对内容。构建未签名，若 Windows 阻止运行，请保留防护并等待可信发行。
@@ -25,13 +25,13 @@ Get-FileHash -Algorithm SHA256 -LiteralPath '.\PaperBridge-Lite-5.0.0-rc.7-sourc
 建议使用持续更新的 Windows 11 x64。安装器依赖系统 .NET Framework 4.8 或更新版，要求系统 UCRT 至少 10.0.20348.0。打开 Windows 的“已安装的应用”，确认以下两个运行库已就绪。开发 SDK 不是普通用户必需品。
 
 - [.NET 10 下载页](https://dotnet.microsoft.com/download/dotnet/10.0) 中选择 **.NET Desktop Runtime → Windows x64** 的最新 10.0 补丁，至少 10.0.10。需要默认系统位置内完整的 Windows Desktop、Core 和宿主文件。仅有 ASP.NET Core 或 Arm64、x86 版本不够。
-- [Visual C++ v14 可再发行程序包](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist) 选择 **X64**，至少 14.44.35208，建议使用最新版。缺失时从微软单独安装或联系管理员。安装器不会代装微软运行库。不要从其他机器复制 DLL。
+- [Visual C++ v14 可再发行程序包](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist) 选择 **X64**，本候选要求四个系统 DLL 的产品版本均为 14.52 或更高，建议使用最新受支持版本。缺失时从微软单独安装或联系管理员。安装器不会代装微软运行库。不要从其他机器复制 DLL。
 
 ## 安装与中断恢复
 
 1. 使用 Windows 普通账户。建议安装盘和系统盘各预留至少 2 GiB 可用空间，另为 PDF、备份和保留的旧版本留足空间。若部署测试版本，使用独立 Windows 测试账户，避免读到自己的工作区。
 2. 打开 `-web-setup.exe`，先点 **下载来源与条款**，阅读[上游和条款](../windows/packaging/THIRD_PARTY.md)。默认安装到 `%LOCALAPPDATA%\Programs\PaperBridge-Lite`，也可选本地固定磁盘的独立空目录，完整路径不超过 90 字符。避开重定向目录、用户数据与下载缓存。
-3. 确认有权使用且接受站点条件后，选择 **确认并联网安装**。首次需从 5 类站点取 93 个锁定文件，约 310.62 MiB，连同安装器约 431.80 MiB。这个数字未计微软运行库和网络重试。站点会收到网络请求，安装不需要论文、翻译账户或密钥。
+3. 确认有权使用且接受站点条件后，选择 **确认并联网安装**。首次需从 5 类站点取 93 个锁定文件，约 310.62 MiB，连同安装器约 431.8 MiB。这个数字未计微软运行库和网络重试。站点会收到网络请求，安装不需要论文、翻译账户或密钥。
 4. 在进度窗口点 **取消安装** 或关闭窗口会停止准备，最终切换阶段不能取消。连接中断时每个文件最多尝试 3 次，部分错误会直接停止。重跑同版安装器会校验已有下载，在服务器支持时续传，必要时从头获取当前文件。翻译任务的断点与安装断点相互独立。
 5. 默认成功后清理本次校验通过的下载物。若勾选 **成功后也保留下载缓存，方便修复**，同机重装可点 **从本地文件安装…**，选择 `%LOCALAPPDATA%\PaperBridge-Lite-Setup\downloads-v1`。此模式不联网，需要完整且同版本的输入。请妥善保管，缓存不是公开便携包。
 6. 完成后从开始菜单或桌面快捷方式打开。只运行一个实例。请勿单独挪动启动器、编辑运行树或把 PDF 放进程序目录。

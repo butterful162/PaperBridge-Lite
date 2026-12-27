@@ -1,6 +1,6 @@
 {
   "mode": "unsealed",
-  "version": "5.0.0-rc.7",
+  "version": "5.0.0-rc.8",
   "app": "PaperBridge-Lite",
   "work": "work",
   "entry": "skills/paperbridge-lite/scripts/entry.py",

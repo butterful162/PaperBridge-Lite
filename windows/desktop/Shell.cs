@@ -36,7 +36,7 @@ partial class Shell : Window
         base.Icon=System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/assets/PaperBridge.ico"));
         vm=new(demo);
         stateFile=LocalStore.FileName(testFolder);
-        Title="PaperBridge-Lite    ·    5.0.0 RC7    ·    "+(demo?"离线演示":ModeLabel);
+        Title="PaperBridge-Lite    ·    5.0.0 RC8    ·    "+(demo?"离线演示":ModeLabel);
         Width=Math.Min(1520,SystemParameters.WorkArea.Width*.94);
         Height=Math.Min(1040,SystemParameters.WorkArea.Height*.93);
         MinWidth=Math.Min(700,Width); MinHeight=Math.Min(540,Height); WindowStartupLocation=WindowStartupLocation.CenterScreen;

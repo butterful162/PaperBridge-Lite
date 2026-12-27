@@ -7,7 +7,7 @@
     <OutputPath>bin/Release/</OutputPath>
     <DefaultItemExcludes>$(DefaultItemExcludes);g2b-data/**;evidence/**</DefaultItemExcludes>
     <ApplicationIcon>assets/PaperBridge.ico</ApplicationIcon>
-    <Version>5.0.0-rc.7</Version>
+    <Version>5.0.0-rc.8</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>

@@ -1,4 +1,4 @@
-# Windows 5.0.0-rc.7 源码与构建材料
+# Windows 5.0.0-rc.8 源码与构建材料
 
 项目主页为 [butterful162/PaperBridge-Lite](https://github.com/butterful162/PaperBridge-Lite)。发行草案建议把同版项目源码 ZIP、校验值及本说明紧邻安装器提供。当前候选仍在审查，未创建公开标签。项目构建步骤见项目源码 `windows/packaging/README.md`。安装后此文及索引位于 `app/sources`。`app/LICENSE`、`app/NOTICES.txt`、`app/SUPPLEMENT.txt` 和本目录 `RUST_NOTICES.txt` 保留许可与声明。
 
