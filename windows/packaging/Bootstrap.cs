@@ -1,88 +1,78 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
-using System.Net;
 using System.Windows.Forms;
 
 static partial class Windows {
-    const string PyFile="python.3.12.10.nupkg";
-    const string PyHash="0eb85c2dfccccf1b17352de4c397f69194035b7d37149eacc16f1147d93de3b8";
-    static void Prerequisites(){
-        string ucrt=Path.Combine(Environment.SystemDirectory,"ucrtbase.dll");
-        Need(File.Exists(ucrt)&&FileVersionInfo.GetVersionInfo(ucrt).FileBuildPart>=20348,
-             "当前系统 UCRT 版本不足。需要系统 ucrtbase.dll 10.0.20348.0 或更新版，请使用受支持的 Windows 并通过 Windows 更新维护。");
-        foreach(var name in new[]{"msvcp140.dll","vcruntime140.dll","vcruntime140_1.dll","concrt140.dll","vcomp140.dll"}){
-            string file=Path.Combine(Environment.SystemDirectory,name);
-            Version version;
-            Need(File.Exists(file)&&Version.TryParse(FileVersionInfo.GetVersionInfo(file).ProductVersion,out version)
-                &&version>=new Version(14,44,35208),
-                "请先从微软安装或更新 Visual C++ v14 x64 运行库，然后重新启动安装器。\nhttps://aka.ms/vc14/vc_redist.x64.exe");
+    static bool keepDownloads;
+    static Input[] acquired;
+
+    static void ExtractPython(Input input,string stage,string roots){
+        status="正在校验 Python 和标准库…";
+        const string prefix="app/runtime/python/";
+        var files=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+        foreach(var line in File.ReadLines(Path.Combine(stage,Index))){
+            var path=line.Substring(65);
+            if(path.StartsWith(prefix,StringComparison.Ordinal)&&!path.StartsWith(prefix+"Lib/site-packages/",StringComparison.OrdinalIgnoreCase))
+                files.Add("tools/"+path.Substring(prefix.Length),line.Substring(0,64));
         }
+        string dir=Path.Combine(stage,@"app\runtime\python");
+        using(var z=ZipFile.OpenRead(input.LocalFile(roots))){
+            foreach(var ent in z.Entries){
+                Stop.Token.ThrowIfCancellationRequested();
+                string expected;
+                if(!files.TryGetValue(ent.FullName,out expected))continue;
+                string file=Path.GetFullPath(Path.Combine(dir,ent.FullName.Substring(6)));
+                Need(file.StartsWith(dir+"\\",StringComparison.OrdinalIgnoreCase),Broken);
+                Directory.CreateDirectory(Path.GetDirectoryName(file));
+                ent.ExtractToFile(file);
+                Need(Hash(file)==expected,Broken);
+                files.Remove(ent.FullName);
+            }
+        }
+        Need(files.Count==0,"Python 组件不完整。");
     }
     static void Obtain(string stage,string cache){
         var temp=Path.Combine(stage,".obtain");
-        var pkg=Path.Combine(temp,PyFile);
-        status="正在获取并验证 Python 3.12.10…";
-        if(cache!=""){
-            File.Copy(Path.Combine(cache.Split(';')[0],PyFile),pkg);
-        }else{
-            var uri=new Uri("https://api.nuget.org/v3-flatcontainer/python/3.12.10/"+PyFile);
-            ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
-            for(int hop=0;;hop++){
-                Need(hop<=3&&uri.Scheme=="https"&&uri.IsDefaultPort&&uri.UserInfo==""&&
-                    new[]{"api.nuget.org","globalcdn.nuget.org","nuget.azure.cn"}.Contains(uri.Host),"NuGet 重定向异常。");
-                var req=(HttpWebRequest)WebRequest.Create(uri);
-                req.AllowAutoRedirect=false;
-                using(var r=(HttpWebResponse)req.GetResponse()){
-                    if(new[]{301,302,303,307,308}.Contains((int)r.StatusCode)){
-                        uri=new Uri(uri,r.Headers["Location"]);continue;
-                    }
-                    Need(r.StatusCode==HttpStatusCode.OK&&(r.ContentLength<0||r.ContentLength==14515433),"NuGet 响应异常。");
-                    using(var dst=File.Open(pkg,FileMode.CreateNew)){
-                        var input=r.GetResponseStream();
-                        byte[] block=new byte[131072];int n;
-                        while((n=input.Read(block,0,block.Length))>0){
-                            Need(dst.Length+n<=14515433,"NuGet 文件过大。");
-                            dst.Write(block,0,n);
-                        }
-                        Need(dst.Length==14515433,"NuGet 文件不完整。");
-                    }
-                    break;
-                }
-            }
+        var inputs=Inputs(Path.Combine(temp,"online.lock.json"));
+        if(cache==""){
+            DownloadAll(inputs,CacheRoot,stage);
+            cache=CacheRoot;
+            acquired=inputs;
         }
-        Need(Hash(pkg)==PyHash,"Python 下载校验失败。");
-        using(var z=ZipFile.OpenRead(pkg)){
-            foreach(var ent in z.Entries){
-                if(!ent.FullName.StartsWith("tools/",StringComparison.Ordinal)||ent.Name==""||
-                   ent.FullName.StartsWith("tools/Lib/site-packages/",StringComparison.OrdinalIgnoreCase))continue;
-                var file=Path.GetFullPath(Path.Combine(temp,ent.FullName));
-                Need(file.StartsWith(temp+"\\tools\\",StringComparison.OrdinalIgnoreCase),Broken);
-                Directory.CreateDirectory(Path.GetDirectoryName(file));
-                ent.ExtractToFile(file);
-            }
-        }
-        status="正在获取并核验依赖…";
-        var start=new ProcessStartInfo(Path.Combine(temp,@"tools\python.exe"),
+        Stop.Token.ThrowIfCancellationRequested();
+        ExtractPython(inputs.Single(x=>x.Kind=="python"),stage,cache);
+        status="正在本机组装桌面依赖…";
+        var start=new ProcessStartInfo(Path.Combine(stage,@"app\runtime\python\python.exe"),
             "-I -S -B -X utf8 "+Quote(Path.Combine(temp,"obtain.py"))+" "+Quote(cache)){
             UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=temp,RedirectStandardOutput=true,
             StandardOutputEncoding=System.Text.Encoding.UTF8};
-        string error="请检查网络、磁盘空间和依赖版本。";
+        string error="请检查本地文件、磁盘空间和运行库版本。";
         using(var proc=Process.Start(start)){
-            string line;
-            while((line=proc.StandardOutput.ReadLine())!=null){
-                if(quiet)Console.WriteLine(line);
-                if(line.StartsWith("ERROR "))error=line.Substring(6);
-                else status=line=="VERIFY"?"正在核验安装文件…":"已处理依赖 "+line;
+            using(Stop.Token.Register(delegate{
+                try{if(!proc.HasExited)proc.Kill();}
+                catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}
+            })){
+                string line;
+                while((line=proc.StandardOutput.ReadLine())!=null){
+                    if(quiet)Console.WriteLine(line);
+                    if(line.StartsWith("ERROR "))error=line.Substring(6);
+                    else if(line=="RESOURCES")status="正在解压字体和字符映射…";
+                    else status=line=="VERIFY"?"正在核验全部安装文件…":"正在组装 "+line;
+                }
+                proc.WaitForExit();
             }
-            proc.WaitForExit();
-            Need(proc.ExitCode==0,"未能组装完整运行环境，安装未生效。\n"+error);
+            Stop.Token.ThrowIfCancellationRequested();
+            Need(proc.ExitCode==0,"未能组装完整运行环境。安装未生效。\n"+error);
         }
         Directory.Delete(temp,true);
     }
     static void Terms(){
-        MessageBox.Show("从 NuGet、PyPI、微软、conda-forge、GitHub、Hugging Face 和 OpenAI 获取锁定文件。各站点可见网络请求。不会发送论文或密钥。\n\nhttps://www.anaconda.com/legal\nhttps://www.nuget.org/policies/Terms\nhttps://dotnet.microsoft.com/platform/legal\nhttps://huggingface.co/terms-of-service\n\n详见同版源码 windows/packaging/THIRD_PARTY.md。不同意可关闭安装器。",Name);
+        MessageBox.Show("选择联网时由本机从 NuGet、PyPI、conda-forge、GitHub 和 Hugging Face 获取依赖。各站点可见网络请求。不会向站点发送论文、账户或密钥。也可选择已有完整输入目录。\n\n"
+            +"https://www.nuget.org/policies/Terms\nhttps://policies.python.org/pypi.org/Terms-of-Service/\nhttps://www.anaconda.com/legal\nhttps://docs.github.com/site-policy\nhttps://huggingface.co/terms-of-service\n\n"
+            +"依赖分别适用 AGPL、GPL、FTL、OFL 等。版面模型的模型卡和文件内许可声明不一致，按 AGPL 路线审查中。请先阅读同版源码 windows/packaging/THIRD_PARTY.md，确认有权使用。系统运行库由你独立安装和更新。不同意请取消。",Name);
     }
 }

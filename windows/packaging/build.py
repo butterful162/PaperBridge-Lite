@@ -1,4 +1,4 @@
-"""Build the web installer using locked runtime hashes; no third-party binary payload."""
+"""Build the Windows installer with OFL fonts and Adobe CMap data."""
 import hashlib
 import json
 from pathlib import Path
@@ -6,13 +6,15 @@ import re
 import shutil
 import subprocess
 import sys
-from zipfile import ZipFile,ZIP_DEFLATED
+from zipfile import ZipFile,ZipInfo,ZIP_DEFLATED
 from xml.etree import ElementTree
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from runtime import digest,copy
+from make_resources import verify as verify_resources
 
 root=Path(__file__).resolve().parents[1]
 out=Path(sys.argv[1]).resolve()
+resources=Path(sys.argv[2]).resolve()
 stage=out/"stage"
 app=stage/"app"
 lite=app/"PaperBridge-Lite"
@@ -28,9 +30,13 @@ def seal():
              *(root/"skills/paperbridge-lite/scripts").glob("*.py")]
     sources.extend(root/"desktop"/(n+".py") for n in ("g1_paths","g1_collect","g1_preflight","maintenance","memory_modes","supervise_gui"))
     sources.extend(f for f in (root/"desktop/bin/Release/net10.0-windows").iterdir() if f.suffix in (".json",".dll") or f.name=="pdf_page.py")
-    for f in sources:
+    for f in sorted(sources):
         copy(f,app/f.relative_to(root))
     copy(root/"packaging"/lic,app/lic)
+    indexes=("assets.csv","conda.csv","python.csv","online.lock.json","sources.csv","recipes.csv",
+             "rust.csv","RUST_NOTICES.txt","SOURCES.md","get_sources.py")
+    for n in indexes:
+        copy(root/"packaging"/n,app/"sources"/n)
     copy(root/"LICENSE",app/"LICENSE")
     copy(root/"THIRD_PARTY_NOTICES.md",app/"THIRD_PARTY_NOTICES.md")
     copy(root/"packaging/NOTICES.txt",app/"NOTICES.txt")
@@ -55,10 +61,11 @@ def seal():
         assert n==1
         lock.write_text(data,encoding="utf8",newline="\n")
     manifest=lite/"release-c40.json"
-    files={k[4:]:v for k,v in runtime.items() if k.startswith("app/runtime/babeldoc/") or k.endswith(("/python.exe","/pythonw.exe","/python312.dll","/pdftotext.exe","/pdftoppm.exe"))}
+    files={k[4:]:v for k,v in runtime.items() if k.startswith(("app/runtime/babeldoc/","app/runtime/share/fonts/")) or k.endswith(("/python.exe","/pythonw.exe","/python312.dll","/pdftotext.exe","/pdftoppm.exe"))}
     extra=[p for folder in app.iterdir() if folder.name!="runtime" for p in ([folder] if folder.is_file() else folder.rglob("*")) if p.is_file() and p!=manifest]
     allowed={app/f.relative_to(root) for f in sources}|{app/lic,app/"LICENSE",app/"THIRD_PARTY_NOTICES.md",app/"NOTICES.txt",lite/"local-runtime.json",lite/"local-tools.json"}
     allowed.add(app/"SUPPLEMENT.txt")
+    allowed.update(app/"sources"/n for n in indexes)
     assert set(extra)==allowed,set(extra)^allowed
     for f in sorted(extra):
         files[f.relative_to(app).as_posix()]=digest(f)
@@ -78,11 +85,25 @@ def compile_stub(target,mode,pin,length=0,expanded=0):
 [assembly:AssemblyProduct("PaperBridge-Lite")]
 [assembly:AssemblyVersion("5.0.0.0")]
 [assembly:AssemblyInformationalVersion("%s")]
-class Build {public const string Version="%s", Pin="%s"; public const long Size=%dL, Expanded=%dL;}
-'''%(version,version,pin,length,expanded),encoding="utf8")
-    subprocess.run([r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe","/nologo","/target:winexe","/platform:x64","/optimize+","/codepage:65001",
-        "/win32icon:"+str(root/"desktop/assets/PaperBridge.ico"),"/win32manifest:"+str(root/"desktop/app.manifest"),"/define:"+mode,
-        "/r:System.IO.Compression.dll","/r:System.IO.Compression.FileSystem.dll","/out:"+str(target),str(constants),str(root/"packaging/Windows.cs")]+([str(root/"packaging/Bootstrap.cs")] if mode=="SETUP" else []),check=True)
+class Build {public const int MiB=%d; public const string Version="%s", Pin="%s"; public const long Size=%dL, Expanded=%dL;}
+'''%(version,(sum(r[3] for r in json.loads((root/"packaging/online.lock.json").read_bytes()))+1048575)//1048576,version,pin,length,expanded),encoding="utf8")
+    # Use the Roslyn compiler in the same SDK as the WPF build, targeting
+    # Windows' built-in .NET Framework. No private signing key or NuGet restore.
+    import os
+    dot=Path(os.environ["ProgramFiles"])/"dotnet"
+    env=dict(os.environ,DOTNET_CLI_HOME=str(root/"desktop/.dotnet"),DOTNET_CLI_TELEMETRY_OPTOUT="1",
+             DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE="1",DOTNET_NOLOGO="1")
+    sdk=subprocess.check_output([dot/"dotnet.exe","--version"],cwd=root/"desktop",text=True,env=env).strip()
+    compiler=dot/"sdk"/sdk/"Roslyn/bincore/csc.dll"
+    fx=Path(os.environ["SystemRoot"])/"Microsoft.NET/Framework64/v4.0.30319"
+    libs="mscorlib System System.Core System.Drawing System.Windows.Forms Microsoft.CSharp System.IO.Compression System.IO.Compression.FileSystem System.Web.Extensions"
+    sources=[constants,root/"packaging/Windows.cs"]
+    if mode=="SETUP":
+        sources.extend(root/"packaging"/f for f in ("Bootstrap.cs","Download.cs"))
+    subprocess.run([dot/"dotnet.exe",compiler,"/noconfig","/nostdlib+","/deterministic+","/utf8output","/nologo",
+        "/target:winexe","/platform:x64","/optimize+","/codepage:65001","/langversion:5","/warnaserror+",
+        "/win32icon:"+str(root/"desktop/assets/PaperBridge.ico"),"/win32manifest:"+str(root/"desktop/app.manifest"),
+        "/define:"+mode,"/out:"+str(target),*("/r:"+str(fx/(n+".dll")) for n in libs.split()),*sources],env=env,check=True)
 
 def package(files):
     launcher=stage/"PaperBridge-Lite.exe"
@@ -91,17 +112,30 @@ def package(files):
     compile_stub(launcher,"CLIENT",digest(listing))
     archive=out/"project.zip"
     with ZipFile(archive,"x",ZIP_DEFLATED) as z:
+        def include(p,name):
+            info=ZipInfo(name)
+            info.create_system=0
+            info.external_attr=0x20
+            z.writestr(info,p.read_bytes(),compress_type=ZIP_DEFLATED,compresslevel=9)
         for p in [launcher,listing,*files]:
-            z.write(p,p.relative_to(stage).as_posix())
+            include(p,p.relative_to(stage).as_posix())
         for item in ("obtain.py","online.lock.json"):
-            z.write(root/"packaging"/item,".obtain/"+item)
+            include(root/"packaging"/item,".obtain/"+item)
+        info=ZipInfo(".obtain/resources.zip")
+        info.create_system=0
+        info.external_attr=0x20
+        with resources.open("rb") as src,z.open(info,"w") as dst:
+            shutil.copyfileobj(src,dst)
     setup=out/(name+"-web-setup.exe")
-    compile_stub(setup,"SETUP",digest(archive),archive.stat().st_size,2500*1024**2)
+    compile_stub(setup,"SETUP",digest(archive),archive.stat().st_size,1024*1024**2)
     with setup.open("ab") as stream,archive.open("rb") as payload:
         shutil.copyfileobj(payload,stream)
     (out/"SHA256SUMS.txt").write_text(digest(setup)+"  "+setup.name+"\n",encoding="utf8")
 
 if __name__=="__main__":
+    if not __debug__:
+        raise SystemExit("Optimized Python disables required build checks")
     if out.exists() and any(out.iterdir()):
         raise SystemExit("Use an empty output directory")
+    verify_resources(resources)
     package(seal())

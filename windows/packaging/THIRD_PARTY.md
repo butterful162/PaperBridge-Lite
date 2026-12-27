@@ -1,31 +1,24 @@
-# Windows 5.0.0-rc.5 · 联网安装与权利说明
+# Windows 5.0.0-rc.7 联网安装与第三方声明
 
-2026-12-26 · 内部候选，尚未批准公开。此候选由项目源代码构建，附安装脚本、项目启动器、桌面 DLL、应用源码、许可及依赖清单。安装器自身不携带第三方运行时、模型、字体、论文或密钥。相对 RC3 改为用户确认后在本机取件组装，更新版本与校验摘要，增加声明。无翻译算法更改。
+2026-12-27 · 待审候选。PaperBridge-Lite 按 AGPL-3.0-only 提供。第三方各自保留权利。项目源码包含可修改程序、构建与安装脚本、清单和声明。安装器另含项目启动器、WPF 应用、34 个字体和 146 个字符映射。运行环境、版面模型、符号字体、外置词表文件、Codex CLI、论文及密钥不在安装器中。源码与安装器未获本轮公开授权。
 
-项目采用 AGPL-3.0-only，许可见 LICENSE。安装器需与同版完整项目源码、构建和安装脚本、哈希以及适用的依赖源码说明一同提供。不得只发布 EXE。第三方权利分别保留。下载安装不解除适用的版权、源代码、重新链接或服务使用条件。请先确认所在组织和网络允许访问以下服务，不接受时取消安装。
+**使用前请确认有权取得和使用所选内容。** 安装器只在用户选择联网后直接请求下表前五类地址。也可选已有的完整输入目录。下载不包含论文、密钥和翻译请求，站点能看到连接信息。中断时保留已取得的文件和断点。成功后默认清理已核验的下载，除非选择保留。用户自行获取、联网组装、进程分离或动态链接均须分别评估适用义务。请勿转发缓存或直接重打包本机运行树。本文未对上游许可另加限制。
 
-| 上游 | 内容与条款 |
+| 站点与条件 | 内容与边界 |
 | --- | --- |
-| [Microsoft](https://dotnet.microsoft.com/en-us/platform/legal) 和 [NuGet](https://www.nuget.org/policies/Terms) | 从微软获取 .NET 10.0.10 Core、Windows Desktop，从 NuGet 获取 [CPython 3.12.10](https://www.nuget.org/packages/python/3.12.10)。NuGet 仅跟随至 api.nuget.org、globalcdn.nuget.org 或 nuget.azure.cn 的 HTTPS 重定向。其他上游可能使用 HTTPS 内容分发网络。保留运行目录下对应的许可文件。Windows 系统需已安装 [VC++ v14 x64](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist) 14.44.35208 或更新版本。 |
-| [PyPI](https://policies.python.org/pypi.org/Terms-of-Service/) | 128 个锁定 wheel 及安装期间使用的 zstandard 0.25.0。保留各包内的许可和版权，另见 NOTICES.txt 和 SUPPLEMENT.txt。BabelDOC 0.7.1、pdf2zh-next 2.10.2、PyMuPDF 和 MuPDF 1.28.2 按 AGPL 路线核查。Levenshtein 0.27.3 为 GPL v2 或以后版本。 |
-| [conda-forge](https://www.anaconda.com/legal) | 29 个指定构建，含 Poppler 26.07.0、poppler-data 0.4.12 和依赖。适用各包及平台条款。未从该渠道安装 VC++、vcomp14 或 UCRT。 |
-| [GitHub](https://github.com/funstory-ai/BabelDOC-Assets/tree/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4) | 34 个排版字体及 146 个 JSON CMap。保留原字体版权、OFL、Adobe 声明，另见 SUPPLEMENT.txt。 |
-| [Hugging Face](https://huggingface.co/terms-of-service) | [原权重](https://huggingface.co/juliozhao/DocLayout-YOLO-DocStructBench) 与 [转换 ONNX](https://huggingface.co/wybxc/DocLayout-YOLO-DocStructBench-onnx) 模型卡均标注 Apache-2.0。 |
-| [OpenAI](https://github.com/openai/tiktoken/blob/main/tiktoken_ext/openai_public.py) | 客户端直接取 o200k_base 词表。库和外置词表的权利需分别确认。未包含 Codex CLI。 |
+| [NuGet](https://www.nuget.org/policies/Terms) | 使用微软[包内容接口](https://learn.microsoft.com/nuget/api/package-base-address-resource)取得 [CPython 3.12.10](https://www.nuget.org/packages/python/3.12.10)。仅选标准库、解释器及所需运行文件。保留 PSF、OpenSSL、libffi、Expat、zlib、bzip2、liblzma、SQLite 和 libmpdec 的来源说明或声明。无 Tcl/Tk。 |
+| [PyPI](https://policies.python.org/pypi.org/Terms-of-Service/) | 71 个 wheel 和安装时临时使用的 zstandard 0.25.0。未执行第三方安装脚本。保留包内许可。此桌面选集不支持上游完整 Web 或命令行依赖集。 |
+| [conda-forge](https://www.anaconda.com/legal) | 18 个指定构建，为独立 Poppler 工具、数据与相关库提供文件。社区频道的免支付说明不替代[平台条款](https://www.anaconda.com/legal/terms/terms-of-service)。本项目未镜像软件仓库。 |
+| [GitHub](https://docs.github.com/site-policy) | 仅在安装时获取 [URW StandardSymbolsPS.ttf](https://github.com/ArtifexSoftware/urw-base35-fonts/tree/3c0ba3b5687632dfc66526544a4e811fe0ec0cd9)。按 [AGPLv3 与字体嵌入例外](https://github.com/ArtifexSoftware/urw-base35-fonts/blob/3c0ba3b5687632dfc66526544a4e811fe0ec0cd9/LICENSE) 处理。例外适用于指定的 PDF、PostScript 嵌入。 |
+| [Hugging Face](https://huggingface.co/terms-of-service) | 使用固定修订的 [resolve 下载](https://huggingface.co/docs/hub/rate-limits)。下述授权差异仍在审查。 |
+| [Microsoft](https://learn.microsoft.com/dotnet/core/install/windows) | 用户另行安装和更新系统 .NET Desktop Runtime 10 x64 和 [VC++ v14 x64](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist)，Windows 负责 UCRT。安装器既不自动安装微软系统运行库，也不将其复制到项目。原始上游包中可能带有不选取的 VC++ 文件等，取得原包仍受相应条件约束。 |
 
-各站点会接收网络请求。安装器只取固定公开地址，无需供应商登录，不读取论文或翻译凭据。正式翻译会向所选服务发送内容并可能计费。本次只评估用户本机组装，转发已组装目录会产生另外的分发问题。本文未对项目代码施加超出原许可的限制。
+## 许可、变更与来源
 
-源树中的 online.lock.json 与 runtime.sha256 分别约束下载物和最终文件。python.csv 和 conda.csv 是原候选来源索引，含仅供历史审查的条目，按联网清单决定实际取用。安装过程不执行第三方包的安装脚本。NOTICES.txt 中也保留了旧运行树的历史声明。未随包提供完整第三方对应源码，仍待审查。
-
-## 可修改源码及嵌套库
-
-- 本项目图标与侧栏共用 PaperBridge.ico。原始几何定义与打包程序在同版源码 windows/desktop/assets/make_icon.py，随项目按 AGPL-3.0-only 提供。程序不读入外部图形或字库。
-- 本应用使用 FreeType 团队的成果。Portions of this software are copyright © 2023, 2026 The FreeType Project (www.freetype.org). All rights reserved. 使用 [FreeType License](https://freetype.org/license.html) 选项，保留许可、版权和无担保声明。freetype-py 的 [打包脚本](https://github.com/rougier/freetype-py/blob/v2.5.1/setup-build-freetype.py) 指向 FreeType 2.13.2。Poppler 环境中的 FreeType 为 2.14.3。详见 NOTICES.txt。
-- [libspatialindex 2.1.0](https://github.com/libspatialindex/libspatialindex/tree/2.1.0) 的 MIT 声明与头文件版权见 SUPPLEMENT.txt 及上游 include 目录。
-- 下列上游项目含 MPL-2.0 文件。保留每项原有复合许可及声明。可免费从以下链接取得对应版本源码，SHA-256 供核对。具体范围见各项目的许可文件和源文件标记。
-
-- [certifi-2026.6.17.tar.gz](https://files.pythonhosted.org/packages/c9/c7/424b75da314c1045981bd9777432fad05a9e0c69daa4ed7e308bbaffe405/certifi-2026.6.17.tar.gz) `024c88eeec92ca068db80f02b8b07c9cef7b9fe261d1d535abfd5abd6f6af432`
-
-- [orjson-3.11.9.tar.gz](https://files.pythonhosted.org/packages/7e/0c/964746fcafbd16f8ff53219ad9f6b412b34f345c75f384ad434ceaadb538/orjson-3.11.9.tar.gz) `4fef17e1f8722c11587a6ef18e35902450221da0028e65dbaaa543619e68e48f`
-
-- [tqdm-4.68.3.tar.gz](https://files.pythonhosted.org/packages/87/d7/0535a28b1f5f24f6612fb3ff1e89fb1a8d160fee0f976e0aa6803862134b/tqdm-4.68.3.tar.gz) `00dfa48452b6b6cfae3dd9885636c23d3422d1ec97c66d96818cbd5e0821d482`
+- 桌面版继续使用原项目图标。原始几何定义在同版源码 `windows/desktop/assets/make_icon.py`，没有外部图形或字库输入。RC7 调整运行环境部署与本机组装方式，修正高缩放显示器上的阅读器重复重绘，未改变正式翻译授权逻辑。
+- BabelDOC 0.7.1、pdf2zh-next 2.10.2、PyMuPDF 与 MuPDF 1.28.2 按 AGPLv3 路线。Poppler 26.07.0 采用 GPL-2.0-or-later，poppler-data 0.4.12 依文件适用 Adobe 声明或 GPL。项目随附 LICENSE、NOTICES.txt、SUPPLEMENT.txt。**可修改源码、下载入口、构建材料及 MPL 文件**见 `SOURCES.md` 和 `RUST_NOTICES.txt`，安装后在 `app/sources`。项目公开二进制需同时提供同版可修改源码和适用的完整对应源码。
+- FreeType 选用 [FreeType License](https://freetype.org/license.html)。Portions of this software are copyright © 2026 The FreeType Project (www.freetype.org). All rights reserved. 两处使用同一 libfreetype6 2.14.3 构建，未采用 freetype-py 内置的 2.13.2。GLib、Cairo、libiconv、gettext、libspatialindex、Gradio 和 FFmpeg 二进制均不进入运行树。完整性校验拒绝原地改写。允许按上游许可调试、重建和重新封装，无需维护者私钥。参见源码 `windows/packaging/README.md`。
+- NumPy、SciPy 保留 OpenBLAS、LAPACK 及 GCC 运行库例外的原文。安装时 `obtain.py` 仅将 hyperscan、NumPy 的三个开源扩展中由打包工具改名的 DLL 导入名复原为 `msvcp140.dll`。输入和结果分别按哈希校验。未修改微软 DLL。
+- 字体和 JSON CMap 来自 [BabelDOC-Assets 固定版本](https://github.com/funstory-ai/BabelDOC-Assets/tree/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4)。保留字体名称和声明，遵守 [OFL 1.1](https://openfontlicense.org/open-font-license-official-text/) 和保留名称约束，不单独出售。参见 [NAVER](https://help.naver.com/service/30016/contents/18088?lang=ko&osType=PC)、[Adobe 原始资源](https://github.com/adobe-type-tools/cmap-resources/tree/ecd209bb8c9b7d9a4a7e58900df179cefb92abbb)。本地 `share/fonts/arialuni.ttf` 是与 SourceHanSansCN-Regular 完全相同的私有查找副本，字体内部名称不变，未提供微软 Arial Unicode。
+- [原权重](https://huggingface.co/juliozhao/DocLayout-YOLO-DocStructBench/tree/8c3299a30b8ff29a1503c4431b035b93220f7b11) 与 [转换 ONNX](https://huggingface.co/wybxc/DocLayout-YOLO-DocStructBench-onnx/tree/ee7c3d744e5c47c58e267044ac825f95abe69653) 模型卡均标 Apache-2.0。文件内部含 AGPLv3 声明，[项目成员也指向 AGPL](https://github.com/opendatalab/DocLayout-YOLO/issues/110#issuecomment-2727825741)。按更严格路径审查，仍需厘清转换和权利链，未取得独立再分发的确认。
+- 词表从上游 BabelDOC 扩展所含 [tiktoken-rs 0.12.1](https://github.com/zurawiki/tiktoken-rs/tree/72a5a800651a1cea1ad609292446ba02c80e3bcd) 字节在本机生成缓存。安装器不向 OpenAI 取件。库的 MIT 声明不能单独证明词表数据的再分发授权。翻译时如选用外部后端，文本可能发往相应供应商并消耗额度或产生费用。

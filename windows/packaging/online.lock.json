@@ -1,16 +1,9 @@
 [
  [
-  "net",
-  "https://builds.dotnet.microsoft.com/dotnet/Runtime/10.0.10/dotnet-runtime-10.0.10-win-x64.zip",
-  "79bb04da40ab098f0c2e4ef4652fe5bb98c27c7d5697389003b7be53d2c86f6a",
-  36881363,
-  ""
- ],
- [
-  "net",
-  "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/10.0.10/windowsdesktop-runtime-10.0.10-win-x64.zip",
-  "9ca0ae8df94f07970ddcafb98cada2732aaff3d80520bebf49f423e417d51a4b",
-  39131353,
+  "python",
+  "https://api.nuget.org/v3-flatcontainer/python/3.12.10/python.3.12.10.nupkg",
+  "0eb85c2dfccccf1b17352de4c397f69194035b7d37149eacc16f1147d93de3b8",
+  14515433,
   ""
  ],
  [
@@ -22,37 +15,9 @@
  ],
  [
   "conda",
-  "https://conda.anaconda.org/conda-forge/win-64/bzip2-1.0.8-h0ad9c76_10.conda",
-  "04767466ee9227c9c57ab2c6503e0149177d34111c7418d2f420297acb1eb229",
-  55919,
-  ""
- ],
- [
-  "conda",
-  "https://conda.anaconda.org/conda-forge/win-64/cairo-1.18.4-h477c42c_3.conda",
-  "167be08bde10daeefc505673966c470e8e236195c4edc2000a8d2441bc72a28b",
-  1535591,
-  ""
- ],
- [
-  "conda",
-  "https://conda.anaconda.org/conda-forge/win-64/fontconfig-2.18.3-hd47e2ca_1.conda",
-  "f26139e3c774a6434c8a73381c08e3d2a4c2f9d9ef9587c66aab8836211ee2ec",
-  217988,
-  ""
- ],
- [
-  "conda",
   "https://conda.anaconda.org/conda-forge/win-64/icu-78.3-h5112557_2.conda",
   "75c549b55b673e15de8785a8e5dd85bca7eb612eee0ff4dc8d7bdaa15eacbdbb",
   16835644,
-  ""
- ],
- [
-  "conda",
-  "https://conda.anaconda.org/conda-forge/win-64/krb5-1.22.2-h719d79b_2.conda",
-  "63ff03324e903eb01a715ccf357df56d66224e61952fd6615d86490ebefb3285",
-  753425,
   ""
  ],
  [
@@ -85,44 +50,9 @@
  ],
  [
   "conda",
-  "https://conda.anaconda.org/conda-forge/win-64/libexpat-2.8.1-hac47afa_1.conda",
-  "1a54d874addda73b6f7164d5f3905821277a1831bcc05edd74b3085391688571",
-  71631,
-  ""
- ],
- [
-  "conda",
-  "https://conda.anaconda.org/conda-forge/win-64/libffi-3.7.0-h3d046cb_1.conda",
-  "613e8077c5cca5df7fe84ade7d5050301bee3c6c4c450ffe61d34a349ab4f11c",
-  49992,
-  ""
- ],
- [
-  "conda",
   "https://conda.anaconda.org/conda-forge/win-64/libfreetype6-2.14.3-hdbac1cb_2.conda",
   "cbc650854003e434d4ff6c7b1a2667e38a4242ad8a391a1c5ff89721624065ce",
   340385,
-  ""
- ],
- [
-  "conda",
-  "https://conda.anaconda.org/conda-forge/win-64/libglib-2.88.3-ha564072_4.conda",
-  "16a4171f4f0c71262e2839a8631f752bc65bb96535c2e72eb2f708d6d616afcf",
-  4519225,
-  ""
- ],
- [
-  "conda",
-  "https://conda.anaconda.org/conda-forge/win-64/libiconv-1.18-hc1393d2_3.conda",
-  "35e04e3ddac7720fc7c550a1c9f998604299d6a7bd1f3ec9b2825d825061daa2",
-  694899,
-  ""
- ],
- [
-  "conda",
-  "https://conda.anaconda.org/conda-forge/win-64/libintl-0.22.5-h5728263_4.conda",
-  "85b50be2209f3b8a873830ec9894477d260f4c7ba9540e65959f5812bf7219f8",
-  96669,
   ""
  ],
  [
@@ -190,20 +120,6 @@
  ],
  [
   "conda",
-  "https://conda.anaconda.org/conda-forge/win-64/pcre2-10.47-h8466c1e_1.conda",
-  "d8e9ea26b52a09d880d1e5371830c8dd5b4c099a6db64dbdf8236440744b7499",
-  993241,
-  ""
- ],
- [
-  "conda",
-  "https://conda.anaconda.org/conda-forge/win-64/pixman-0.46.4-h5112557_3.conda",
-  "cad8b94c2b00264a15d469eed6dc53aac1c59c6d46f27ad1d91bfaf227cf136a",
-  257473,
-  ""
- ],
- [
-  "conda",
   "https://conda.anaconda.org/conda-forge/win-64/poppler-26.07.0-h6618ce5_3.conda",
   "3fdbb4caf50ecae4fa447cb7a7d6d5b521a39ae8d4de4f6565e0ce9cd6d7f903",
   2764211,
@@ -225,41 +141,6 @@
  ],
  [
   "wheel",
-  "https://files.pythonhosted.org/packages/a5/45/30bb92d442636f570cb5651bc661f52b610e2eec3f891a5dc3a4c3667db0/aiofiles-24.1.0-py3-none-any.whl",
-  "b4ec55f4195e3eb5d7abd1bf7e061763e864dd4954231fb8539a0ef8bb8260e5",
-  15896,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/5f/fc/a7bf5b6e4e617b45f90f2d9d2a68519c249c81dd4fc2658c7a2a61c4f4b7/aiohappyeyeballs-2.6.2-py3-none-any.whl",
-  "4708045e2d7a6c6bdf8aafa8ed39649eaf926a4543b54560659129e3365953c4",
-  15062,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/df/d9/ea367c75f16ac9c6cdc8febb25e8318fa21a2b1bc8d6514d4b2d890bface/aiohttp-3.14.1-cp312-cp312-win_amd64.whl",
-  "2aa92c87868cd13674989f9ee83e5f9f7ea4237589b728048e1f0c8f6caa3271",
-  479873,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/fb/76/641ae371508676492379f16e2fa48f4e2c11741bd63c48be4b12a6b09cba/aiosignal-1.4.0-py3-none-any.whl",
-  "053243f8b92b990551949e63930a839ff0cf0b0ebbe0597b0f3fb19e1a0fe82e",
-  7490,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/1e/d3/26bf1008eb3d2daa8ef4cacc7f3bfdc11818d111f7e2d0201bc6e3b49d45/annotated_doc-0.0.4-py3-none-any.whl",
-  "571ac1dc6991c450b25a9c2d84a3705e2ae7a53467b5d111c24fa8baabbed320",
-  5303,
-  ""
- ],
- [
-  "wheel",
   "https://files.pythonhosted.org/packages/78/b6/6307fbef88d9b5ee7421e68d78a9f162e0da4900bc5f5793f6d3d0e34fb8/annotated_types-0.7.0-py3-none-any.whl",
   "1f02e8b43a8fbbc3f3e0d4f0f4bfc8131bcb4eebe8849b8e5c773f3a1c582a53",
   13643,
@@ -270,27 +151,6 @@
   "https://files.pythonhosted.org/packages/ba/16/9826f089383c593cdfc4a6e5aca94d9e91ae1692c57af82c3b2aa5e810f7/anyio-4.14.0-py3-none-any.whl",
   "dd9b7a2a9799ed6552fde617b2c5df02b7fdd7d88392fc48101e51bae46164d9",
   123506,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/64/b4/17d4b0b2a2dc85a6df63d1157e028ed19f90d4cd97c36717afef2bc2f395/attrs-26.1.0-py3-none-any.whl",
-  "c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309",
-  67548,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/81/01/d3efa3e5383744fce4d5ca6f05e749928f5fc4aa62b0399c8027ada189f5/azure_ai_translation_text-1.0.1-py3-none-any.whl",
-  "2c60d1adcda68809dd9f431ec0b8ac1b1977a69037d10751a39c233bc6bc42d8",
-  87790,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/5b/db/325c6d7312d2200251c52323878281045aaffcb5586612296484e4280eaa/azure_core-1.41.0-py3-none-any.whl",
-  "522b4011e8180b1a3dcd2024396a4e7fe9ac37fb8597db47163d230b5efe892d",
-  220920,
   ""
  ],
  [
@@ -365,37 +225,9 @@
  ],
  [
   "wheel",
-  "https://files.pythonhosted.org/packages/b2/41/1174945272c2d5331d5e49d29110c95e24458d681d4949ffef3b67210745/deepl-1.30.0-py3-none-any.whl",
-  "b4e08ef484522ba62ba4895a9c43a980981b07d2e989cc99b5ee68e00d3675c3",
-  49903,
-  ""
- ],
- [
-  "wheel",
   "https://files.pythonhosted.org/packages/12/b3/231ffd4ab1fc9d679809f356cebee130ac7daa00d6d6f3206dd4fd137e9e/distro-1.9.0-py3-none-any.whl",
   "7bffd925d65168f85027d8da9af6bddab658135b840670a223589bc0c8ef02b2",
   20277,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/6c/ff/8496d9847a5fedae775eb49460722d3efaa80487854273e9647ae876218c/fastapi-0.138.0-py3-none-any.whl",
-  "b6f54fd1bd72c80b0f899f172c61a600f6f7af9b43d4d772a018f35624048cb0",
-  126779,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/55/56/dd3669eccebb6d8ac81e624542ebd53fe6f08e1b8f2f8d50aeb7e3b83f99/ffmpy-1.0.0-py3-none-any.whl",
-  "5640e5f0fd03fb6236d0e119b16ccf6522db1c826fdf35dcb87087b60fd7504f",
-  5614,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/13/37/a065dc3bd6e49423a6532c642ca7378d3f467b1ef44c2800c937af7f9739/filelock-3.29.4-py3-none-any.whl",
-  "dac1648087d5115554850d113e7dd8c83ab2d38e3435dde2d4f163847e57b767",
-  42757,
   ""
  ],
  [
@@ -421,65 +253,9 @@
  ],
  [
   "wheel",
-  "https://files.pythonhosted.org/packages/b8/af/38e51a553dd66eb064cdf193841f16f077585d4d28394c2fa6235cb41765/frozenlist-1.8.0-cp312-cp312-win_amd64.whl",
-  "34187385b08f866104f0c0617404c8eb08165ab1272e884abc89c112e9c00746",
-  44591,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/e5/22/4222d7ddf3da30f363edaa98e329c2bce6c65497c9cb2810931c8b2c0fbc/fsspec-2026.6.0-py3-none-any.whl",
-  "02e0b71817df9b2169dc30a16832045764def1191b43dcff5bb85bdee212d2a1",
-  203949,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/69/9b/7c0e41bbcaae194b28f599191b5329e21ee91fd789607d6e6fb05ac58c1a/gradio-5.35.0-py3-none-any.whl",
-  "781a80df25355861e44fd2819fac4ed43cf08ea77911570fb0682f6ae16b9c7c",
-  54328513,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/3d/b5/bbf3a8649f3b496e4054c970e517b508c581de24c1ccc06fe5960bf7554e/gradio_client-1.10.4-py3-none-any.whl",
-  "271018368f4f0a2d2dfb943bbd495277518172be50e44f54d99c62fa5533ae09",
-  323872,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/9e/26/236b273bb81850604016782cfb68f77176caf91eecdd18a01ebe23bb9c8a/gradio_i18n-0.3.4-py3-none-any.whl",
-  "9aac701858ada5991ac31fd85f5fdb8b6e42048262411617e057d11e73957106",
-  11523,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/81/4c/8a9177ebdb02bb55892cc8903c21eada48f40d592a0152a25e9277238c35/gradio_pdf-0.0.22-py3-none-any.whl",
-  "6f710eca3464d2d37aee742eb2f10dbe76772ebe5dfcfb993da40c710c9ad1b5",
-  1356994,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/28/27/3d6dcadc8a3214d8522c1e7f6a19554e33659be44546d44a2f7572ac7d2a/groovy-0.1.2-py3-none-any.whl",
-  "7f7975bab18c729a257a8b1ae9dcd70b7cafb1720481beae47719af57c35fa64",
-  14090,
-  ""
- ],
- [
-  "wheel",
   "https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl",
   "63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86",
   37515,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/6d/b6/20f99cfe97cc663a711f7b33cc21d4793e51968e9a26125b4afcd77315ba/hf_xet-1.5.1-cp37-abi3-win_amd64.whl",
-  "f7b3002f95d1c13e24bcb4537baa8f0eb3838957067c91bb4959bc004a6435f5",
-  4026419,
   ""
  ],
  [
@@ -494,13 +270,6 @@
   "https://files.pythonhosted.org/packages/2a/39/e50c7c3a983047577ee07d2a9e53faf5a69493943ec3f6a384bdc792deb2/httpx-0.28.1-py3-none-any.whl",
   "d909fcccc110f8c7faf814ca82a9a4d816bc5a6dbfea25d6591d6985b8ba59ad",
   73517,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/8e/b5/ff8516e74b459da3dce9567540c39f2d305ee7a2655109f6802873ff1588/huggingface_hub-1.20.1-py3-none-any.whl",
-  "274448a45c1ba6f112fe2fb168ead05574c654faa156904157a84085cfae14bd",
-  719837,
   ""
  ],
  [
@@ -526,20 +295,6 @@
  ],
  [
   "wheel",
-  "https://files.pythonhosted.org/packages/15/aa/0aca39a37d3c7eb941ba736ede56d689e7be91cab5d9ca846bde3999eba6/isodate-0.7.2-py3-none-any.whl",
-  "28009937d8031054830160fce6d409ed342816b543597cece116d966c6d99e15",
-  22320,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/62/a1/3d680cbfd5f4b8f15abc1d571870c5fc3e594bb582bc3b64ea099db13e56/jinja2-3.1.6-py3-none-any.whl",
-  "85ece4451f492d0c13c5dd7c13a64681a86afae63a5f347908daf103ce6d2f67",
-  134899,
-  ""
- ],
- [
-  "wheel",
   "https://files.pythonhosted.org/packages/95/bf/8ead82a87495149542748e828d153fd232a512a22c83b02c4815c1a9c7d8/jiter-0.15.0-cp312-cp312-win_amd64.whl",
   "40b2c7e92c44a84d748d21706c68dc6ff8161d80b59c99d774721a0d2317d7c7",
   197300,
@@ -554,30 +309,9 @@
  ],
  [
   "wheel",
-  "https://files.pythonhosted.org/packages/e8/fc/79a44f4bc84b8e669dad3ca5652263477c7ecfc830d09777a214317915f9/langcodes-3.4.1-py3-none-any.whl",
-  "68f686fc3d358f222674ecf697ddcee3ace3c2fe325083ecad2543fd28a20e77",
-  182392,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/ad/d1/68e2bcca94c9bbdc122a71e504e0b6a6c3e31541b1bad33fee0205996006/language_data-1.4.0-py3-none-any.whl",
-  "f741927c24ab14cbed2a57bc2bfe82b00cff266c427179597e8b14123364f084",
-  5572678,
-  ""
- ],
- [
-  "wheel",
   "https://files.pythonhosted.org/packages/8a/a1/8d812e53a5da1687abb10445275d41a8b13adb781bbf7196ddbcf8d88505/lazy_loader-0.5-py3-none-any.whl",
   "ab0ea149e9c554d4ffeeb21105ac60bed7f3b4fd69b1d2360a4add51b170b005",
   8044,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/2c/a6/907a1fc8587dc91c40156973e09d106ab064c06eb28dc4700ba0fe54d654/levenshtein-0.27.3-cp312-cp312-win_amd64.whl",
-  "fbaa1219d9b2d955339a37e684256a861e9274a3fe3a6ee1b8ea8724c3231ed9",
-  94909,
   ""
  ],
  [
@@ -589,23 +323,9 @@
  ],
  [
   "wheel",
-  "https://files.pythonhosted.org/packages/73/7d/419114325f1bb4c2202c20f19f424f9dea1cc38de7cd1fae60d991e99b69/marisa_trie-1.4.1-cp312-cp312-win_amd64.whl",
-  "fc9bc6de7197cdd1f32b72566cc7ac75c465d6f2191bba51d17edfae2b5ca8b0",
-  168513,
-  ""
- ],
- [
-  "wheel",
   "https://files.pythonhosted.org/packages/b3/81/4da04ced5a082363ecfa159c010d200ecbd959ae410c10c0264a38cac0f5/markdown_it_py-4.2.0-py3-none-any.whl",
   "9f7ebbcd14fe59494226453aed97c1070d83f8d24b6fc3a3bcf9a38092641c4a",
   91687,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/aa/5b/bec5aa9bbbb2c946ca2733ef9c4ca91c91b6a24580193e891b5f7dbe8e1e/markupsafe-3.0.3-cp312-cp312-win_amd64.whl",
-  "26a5784ded40c9e318cfc2bdb30fe164bdb8665ded9cd64d500a34fb42067b1c",
-  15105,
   ""
  ],
  [
@@ -631,20 +351,6 @@
  ],
  [
   "wheel",
-  "https://files.pythonhosted.org/packages/80/31/0b2517913687895f5904325c2069d6a3b78f66cc641a86a2baf75a05dcbb/multidict-6.7.1-cp312-cp312-win_amd64.whl",
-  "fcee94dfbd638784645b066074b338bc9cc155d4b4bffa4adce1615c5a426c19",
-  46053,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/48/ca/36339329c4604adbcc99c899b7eb1ce1a555c499b6a6860757dc9bfed36d/narwhals-2.22.1-py3-none-any.whl",
-  "60567d774edf77db53906f89d9fbd164e66e56d66d388e1e6990f17ac33cfb53",
-  454815,
-  ""
- ],
- [
-  "wheel",
   "https://files.pythonhosted.org/packages/9e/c9/b2622292ea83fbb4ec318f5b9ab867d0a28ab43c5717bb85b0a5f6b3b0a4/networkx-3.6.1-py3-none-any.whl",
   "d47fbf302e7d9cbbb9e2555a0d267983d2aa476bac30e90dfbe5669bd57f3762",
   2068504,
@@ -655,13 +361,6 @@
   "https://files.pythonhosted.org/packages/8f/7c/48f115d1c58a34032facebcd51fdf2d02df2c51d4a46a81dd1197bb2ea6b/numpy-2.5.0-cp312-cp312-win_amd64.whl",
   "6f2d6873e2940c860a309d21e25b1e69af6aaffdd80aa056b04c16380db1c4f2",
   12419237,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/c4/ab/d6722beeb2d10f7a3b9ff49375708904fde18f82b5609a0bc4aeb5996a4d/ollama-0.6.2-py3-none-any.whl",
-  "3ad7daab28e5a973445c36a73882a3ef698c2ebb00e21e308652741577509f7d",
-  15115,
   ""
  ],
  [
@@ -708,13 +407,6 @@
  ],
  [
   "wheel",
-  "https://files.pythonhosted.org/packages/86/41/585a168330ff063014880a80d744219dbf1dd7a1c706e75ab3425a987384/pandas-2.3.3-cp312-cp312-win_amd64.whl",
-  "a16dcec078a01eeef8ee61bf64074b4e524a2a3f4b3be9326420cabe59c4778b",
-  10992722,
-  ""
- ],
- [
-  "wheel",
   "https://files.pythonhosted.org/packages/7f/4f/fbf073e9b502e4cc7a5db15f3fce89c82ff6f843ddc06542881acfca6535/pdf2zh_next-2.10.2-py3-none-any.whl",
   "20faba1312a837a3c70f95aec9e148614181917bb739f813b49c9e6590893376",
   155407,
@@ -732,13 +424,6 @@
   "https://files.pythonhosted.org/packages/8c/ce/e7dfc873bdd9828f3b6e5c2bbb74e47a98ec23cc5c74fc4e54462f0d9204/pillow-11.3.0-cp312-cp312-win_amd64.whl",
   "a6444696fce635783440b7f7a9fc24b3ad10a9ea3f0ab66c5905be1c19ccf17d",
   6986324,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/61/7c/5c0d34aa3024694d6dcb9271cdbdd08c4e47c1c0ad95ec7e7bc74cdea145/propcache-0.5.2-cp312-cp312-win_amd64.whl",
-  "d9ee8826a7d47863a08ac44e1a5f611a462eefc3a194b492da242128bec75b42",
-  42322,
   ""
  ],
  [
@@ -785,13 +470,6 @@
  ],
  [
   "wheel",
-  "https://files.pythonhosted.org/packages/a6/53/d78dc063216e62fc55f6b2eebb447f6a4b0a59f55c8406376f76bf959b08/pydub-0.25.1-py2.py3-none-any.whl",
-  "65617e33033874b59d87db603aa1ed450633288aefead953b30bded59cb599a6",
-  32327,
-  ""
- ],
- [
-  "wheel",
   "https://files.pythonhosted.org/packages/f4/7e/a72dd26f3b0f4f2bf1dd8923c85f7ceb43172af56d63c7383eb62b332364/pygments-2.20.0-py3-none-any.whl",
   "81a9e26dd42fd28a23a2d169d86d7ac03b46e2f8b59ed4698fb4785f946d0176",
   1231151,
@@ -813,30 +491,9 @@
  ],
  [
   "wheel",
-  "https://files.pythonhosted.org/packages/ec/57/56b9bcc3c9c6a792fcbaf139543cee77261f3651ca9da0c93f5c1221264b/python_dateutil-2.9.0.post0-py2.py3-none-any.whl",
-  "a8b2bc7bffae282281c8140a97d3aa9c14da0b136dfe83f850eea9a5f7470427",
-  229892,
-  ""
- ],
- [
-  "wheel",
   "https://files.pythonhosted.org/packages/0b/d7/1959b9648791274998a9c3526f6d0ec8fd2233e4d4acce81bbae76b44b2a/python_dotenv-1.2.2-py3-none-any.whl",
   "1d8214789a24de455a8b8bd8ae6fe3c6b69a5e3d64aa8a8e5d68e694bbcb285a",
   22101,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/e1/04/e8135ebd1ad02c56ec633277529b2602ff99ff634be76cdba5744cf554fd/python_multipart-0.0.32-py3-none-any.whl",
-  "ff6d3f776f16878c894e52e107296ffc890e913c611b1a4ec6c44e2821fe2e23",
-  30042,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/ec/dd/96da98f892250475bdf2328112d7468abdd4acc7b902b6af23f4ed958ea0/pytz-2026.2-py2.py3-none-any.whl",
-  "04156e608bee23d3792fd45c94ae47fae1036688e75032eea2e3bf0323d1f126",
-  510141,
   ""
  ],
  [
@@ -851,13 +508,6 @@
   "https://files.pythonhosted.org/packages/4d/62/f55d1363512d1b1cc122af6ca5951008e42605b63675c7d6781affc7c475/pyzstd-0.19.1-py3-none-any.whl",
   "267e2eb0de0291dfcb7ccfebc4ffe75b2f9d84e7007ac38844f6ccafc6dce081",
   23779,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/85/0b/f65572c53de8a1c704bda707f63a447b67bdbe95d7cdc70d18885e191df5/rapidfuzz-3.14.5-cp312-cp312-win_amd64.whl",
-  "d8375e3da319593389727c3187ccaf3e0e84199accc530866b8e0f2b79af05e9",
-  1540630,
   ""
  ],
  [
@@ -883,27 +533,6 @@
  ],
  [
   "wheel",
-  "https://files.pythonhosted.org/packages/74/25/5282c8270bfcd620d3e73beb35b40ac4ab00f0a898d98ebeb41ef0989ec8/rtree-1.4.1-py3-none-win_amd64.whl",
-  "efe125f416fd27150197ab8521158662943a40f87acab8028a1aac4ad667a489",
-  389358,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/f3/51/805d9f6fb7970505c3504794a5ec350f605361b807fef4dcf214ebd35e72/ruff-0.15.18-py3-none-win_amd64.whl",
-  "dac80dc8d26b2257dbefabed62f5d255c3937b4ccb122da1fc634794fa3578b3",
-  12041189,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/2e/a3/0f0b7d78e2f1eb9e8e1afbff1d2bff8d60144aee17aca51c065b516743dd/safehttpx-0.1.7-py3-none-any.whl",
-  "c4f4a162db6993464d7ca3d7cc4af0ffc6515a606dfd220b9f82c6945d869cde",
-  8959,
-  ""
- ],
- [
-  "wheel",
   "https://files.pythonhosted.org/packages/23/4d/a3cc1e96f080e253dad2251bfae7587cf2b7912bcd76fd43fd366ff35a87/scikit_image-0.26.0-cp312-cp312-win_amd64.whl",
   "abed017474593cd3056ae0fe948d07d0747b27a085e92df5474f4955dd65aec0",
   11911059,
@@ -911,37 +540,9 @@
  ],
  [
   "wheel",
-  "https://files.pythonhosted.org/packages/83/a4/c8e67227c680e2259c8864ae72ff48b06e16a6f51253a22167aa02a8aa4e/scikit_learn-1.9.0-cp312-cp312-win_amd64.whl",
-  "4306775fad04cc4b472a1b15af1ae9cede1540fbfcc17fbce3767cd8dc7ae283",
-  8211173,
-  ""
- ],
- [
-  "wheel",
   "https://files.pythonhosted.org/packages/2b/54/9a9edb45345bd6744da5ddfb6628e5d5185920494c6a67ec45b6381004cb/scipy-1.18.0-cp312-cp312-win_amd64.whl",
   "71ccc8faa2dd16ac310233203474a8b5cb67f10dedd54a3116d34943f4b19132",
   36597428,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/6a/23/8146aad7d88f4fcb3a6218f41a60f6c2d4e3a72de72da1825dc7c8f7877c/semantic_version-2.10.0-py2.py3-none-any.whl",
-  "de78a3b8e0feda74cabc54aab2da702113e33ac9d9eb9d2389bcf1f58b7d9177",
-  15552,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/e0/f9/0595336914c5619e5f28a1fb793285925a8cd4b432c9da0a987836c7f822/shellingham-1.5.4-py2.py3-none-any.whl",
-  "7ecfff8f2fd72616f7481040475a65b2bf8af90a56c89140852d1120324e8686",
-  9755,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/b7/ce/149a00dd41f10bc29e5921b496af8b574d8413afcd5e30dfa0ed46c2cc5e/six-1.17.0-py2.py3-none-any.whl",
-  "4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274",
-  11050,
   ""
  ],
  [
@@ -960,44 +561,9 @@
  ],
  [
   "wheel",
-  "https://files.pythonhosted.org/packages/78/75/c88d3f5dafd59c791da1ce27650d30bf5b70cbf1cbf01cd00e5f9e360915/sse_starlette-3.4.5-py3-none-any.whl",
-  "e71bad53323f65573c3864a6c3bd0c1eb6e5f092b2e48082b0c35927d19ca296",
-  16518,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/81/0d/13d1d239a25cbfb19e740db83143e95c772a1fe10202dda4b76792b114dd/starlette-0.52.1-py3-none-any.whl",
-  "0029d43eb3d273bc4f83a08720b4912ea4b071087a3b48db01b7c839f7954d74",
-  74272,
-  ""
- ],
- [
-  "wheel",
   "https://files.pythonhosted.org/packages/d7/c1/eb8f9debc45d3b7918a32ab756658a0904732f75e555402972246b0b8e71/tenacity-9.1.4-py3-none-any.whl",
   "6095a360c919085f28c6527de529e76a06ad89b23659fa881ae0649b867a9d55",
   28926,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/1b/9a/1eedd30dc00331f9aad3ca67ecbfd650556ce1385e4644cce07ce054f422/tencentcloud_sdk_python_common-3.1.119-py2.py3-none-any.whl",
-  "5b070c97c263e8bb9c6a90770fa5722e86ba8ac8945896527c9d83d3e0bef5b8",
-  34275,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/dd/6c/44281cb9583e9b647ed5150d74e410afd803c62b25f6398a48f20effb781/tencentcloud_sdk_python_tmt-3.1.70-py2.py3-none-any.whl",
-  "f9641742fd280796d847a3e4fc708fe07c445733e3ff431b302db8fb72ab4a15",
-  12730,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/32/d5/f9a850d79b0851d1d4ef6456097579a9005b31fea68726a4ae5f2d82ddd9/threadpoolctl-3.6.0-py3-none-any.whl",
-  "43a0b8fd5a2928500110039e43a5eed8480b918967083ea48dc3ab9f13c4a7fb",
-  18638,
   ""
  ],
  [
@@ -1030,23 +596,9 @@
  ],
  [
   "wheel",
-  "https://files.pythonhosted.org/packages/f6/17/57b444fd314d5e1593350b9a31d000e7411ba8e17ce12dc7ad54ca76b810/toposort-1.10-py3-none-any.whl",
-  "cbdbc0d0bee4d2695ab2ceec97fe0679e9c10eab4b2a87a9372b929e70563a87",
-  8500,
-  ""
- ],
- [
-  "wheel",
   "https://files.pythonhosted.org/packages/d8/8e/bb97bb0c71802080bfc8952937d174e49cfc50de5c951dd47b2496f0dcdb/tqdm-4.68.3-py3-none-any.whl",
   "39832cc2def2789a6f29df83f172db7416cea70052c0907a57801c5f2fdccb03",
   78337,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/3f/f9/2b3ff4e56e5fa7debfaf9eb135d0da96f3e9a1d5b27222223c7296336e5f/typer-0.25.1-py3-none-any.whl",
-  "75caa44ed46a03fb2dab8808753ffacdbfea88495e74c85a28c5eefcf5f39c89",
-  58409,
   ""
  ],
  [
@@ -1065,13 +617,6 @@
  ],
  [
   "wheel",
-  "https://files.pythonhosted.org/packages/ce/e4/dccd7f47c4b64213ac01ef921a1337ee6e30e8c6466046018326977efd95/tzdata-2026.2-py2.py3-none-any.whl",
-  "bbe9af844f658da81a5f95019480da3a89415801f6cc966806612cc7169bffe7",
-  349321,
-  ""
- ],
- [
-  "wheel",
   "https://files.pythonhosted.org/packages/bf/f8/48c018bb9458243ac7dbdecbc3923d6f688c5e96a6afe75146901463cde7/uharfbuzz-0.55.0-cp310-abi3-win_amd64.whl",
   "72f653625e33f68dda56b258b4b9dcd2ff9c9e4f21fd53c7bbff9d9620c4fba0",
   1347256,
@@ -1086,1298 +631,10 @@
  ],
  [
   "wheel",
-  "https://files.pythonhosted.org/packages/88/fa/e1388bbcf24ef3274f45c0c1c7b501fd14971037c1b6ee23610553307497/uvicorn-0.49.0-py3-none-any.whl",
-  "ba3d14c3ee7e41c6c654c46c9eb489d33213cdd30aa1696eab1374337c13f68f",
-  71376,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/7d/71/abf2ebc3bbfa40f391ce1428c7168fb20582d0ff57019b69ea20fa698043/websockets-15.0.1-cp312-cp312-win_amd64.whl",
-  "fcd5cf9e305d7b8338754470cf69cf81f420459dbae8a3b40cee57417f4614a7",
-  176841,
-  ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/b7/ea/49eb9becabfee1bc87da51eeff3f2723fe5d85a0f97ef90e980f4f0bffd8/xinference_client-2.11.0-py3-none-any.whl",
-  "ac27a705e5fe5d903980c47257aa8b9f5d7d8398078bb077c97839666210f78c",
-  40191,
-  ""
- ],
- [
-  "wheel",
   "https://files.pythonhosted.org/packages/d3/92/f0edcbc2f895ecea14a68e492b24c157625e251279a94b172a6b263290e7/xsdata-26.2-py3-none-any.whl",
   "85a591a4405d903416afbd4a917e8dda8ea44641a3e66d72134bc2a31b3c16b0",
   235561,
   ""
- ],
- [
-  "wheel",
-  "https://files.pythonhosted.org/packages/a7/25/722e3b93bd687009afb2d59a35e13d30ddd8f80571445bb0c4e4ce26ec66/yarl-1.24.2-cp312-cp312-win_amd64.whl",
-  "7dafe10c12ddd4d120d528c4b5599c953bd7b12845347d507b95451195bb6cad",
-  92901,
-  ""
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/78-EUC-H.json",
-  "9151339ddb189ed2b7a75480df7b35f953b9aa514b55947bdf667f842c8605d7",
-  15035,
-  "babeldoc/cmap/78-EUC-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/78-EUC-V.json",
-  "b4c090e343569e9f5214c3799765a3188bdd0cf3aefa9c5a4f2ecd056af78e7a",
-  704,
-  "babeldoc/cmap/78-EUC-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/78-H.json",
-  "86d5e12570276d89cc3ce3d56d5fb9b149f9e74a86eb6f8e6b62f990463a0847",
-  14993,
-  "babeldoc/cmap/78-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/78-RKSJ-H.json",
-  "e1f3a8eff0d9428343cc5257576fbc6944959cbda9f3b48b54cd9d7cb26ec0d5",
-  15054,
-  "babeldoc/cmap/78-RKSJ-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/78-RKSJ-V.json",
-  "54b09ae08fa12a22b2d99570f8123653138762ddee0eafd279b0ec47be7a8bcf",
-  705,
-  "babeldoc/cmap/78-RKSJ-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/78-V.json",
-  "51b824899805ad47b941809ea3e94aaa0d09718202efeac9b7845d95384a5f37",
-  700,
-  "babeldoc/cmap/78-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/78ms-RKSJ-H.json",
-  "f2dd2bbb6e499c292ca5528be6975f6a5aa733bb4444083015c724ebce3d8e0c",
-  17125,
-  "babeldoc/cmap/78ms-RKSJ-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/78ms-RKSJ-V.json",
-  "2a3c489934e401cb7b096d189714e6685ba2f9482445dbfa449126eb9393c60f",
-  1928,
-  "babeldoc/cmap/78ms-RKSJ-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/83pv-RKSJ-H.json",
-  "f5eacb9a1938008d3cf01e4fe4e997f003919129af5af9659a32ca0089a76382",
-  5277,
-  "babeldoc/cmap/83pv-RKSJ-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/90ms-RKSJ-H.json",
-  "61a4ed954232b802d60085e8321e1aece0444f0a188c56164b8924bdda682855",
-  4117,
-  "babeldoc/cmap/90ms-RKSJ-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/90ms-RKSJ-V.json",
-  "edeaecfe7f64e1820c790aebd9a08e9fe91e45e8e17891af26a8661b24ef411a",
-  1928,
-  "babeldoc/cmap/90ms-RKSJ-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/90msp-RKSJ-H.json",
-  "17ce1217b8e6bc086539ae39e0361b8fdde1b420ade3a4232ecd7bec35144fec",
-  4096,
-  "babeldoc/cmap/90msp-RKSJ-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/90msp-RKSJ-V.json",
-  "1c379b1b7316d96c0f0f328b097d0d27b54fd62ebf1a16c71149cce57a8c75b8",
-  1929,
-  "babeldoc/cmap/90msp-RKSJ-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/90pv-RKSJ-H.json",
-  "d90704f9fcbf2456519e4131a4f8c8ff84f62e47aebc73151d33a33048861f0c",
-  6314,
-  "babeldoc/cmap/90pv-RKSJ-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/90pv-RKSJ-V.json",
-  "ae67f4fa19a19cf1be60179793db79549c6160ab9de17fbc4be0c068123e51ec",
-  1283,
-  "babeldoc/cmap/90pv-RKSJ-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/Add-H.json",
-  "cd1ec6004ed5f3a0118b4ff77b73491bc9e74b58b3046a4842f9c8661d2aeaf5",
-  15174,
-  "babeldoc/cmap/Add-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/Add-RKSJ-H.json",
-  "4ccbd957b7223f9f672dd6d4eba96545a789c84da595f819dfa50f5cfc6aa62e",
-  15259,
-  "babeldoc/cmap/Add-RKSJ-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/Add-RKSJ-V.json",
-  "5673389ee12e64488a2c627541d075a5040d6c36b2c998fe7ea2f39a3c749cd2",
-  1426,
-  "babeldoc/cmap/Add-RKSJ-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/Add-V.json",
-  "d377c600e6acc4d2b52a852a4f58f6357a9f8baea18d5c9fa480bfc08652813f",
-  1421,
-  "babeldoc/cmap/Add-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/B5-H.json",
-  "e6cd1cdf904bf83999862d1eac0030b2550f8408b5befc57065a773736d4553c",
-  5960,
-  "babeldoc/cmap/B5-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/B5-V.json",
-  "17ad43e7d2084a9d7430492360f7825da31a4dcfe18613555362e28e5bb29fa8",
-  334,
-  "babeldoc/cmap/B5-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/B5pc-H.json",
-  "8716bc18463c3f0a2bb49486cd9a33ec89a52e5a978a4df71f7118ce640d779b",
-  6015,
-  "babeldoc/cmap/B5pc-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/B5pc-V.json",
-  "796185639f03504c1486036addf48778c70fe377a6998ad2de4d9999f84c4bed",
-  336,
-  "babeldoc/cmap/B5pc-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/CNS-EUC-H.json",
-  "52b3e880c5cb9aa3f0dcf33b1f6529c9d98af48d0d0dde85b1f31b14c4e84577",
-  11342,
-  "babeldoc/cmap/CNS-EUC-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/CNS-EUC-V.json",
-  "7420564bf040a80819f7b555da3ae8e014b4ae6e3639ad91e3ca4a252bda45cf",
-  12592,
-  "babeldoc/cmap/CNS-EUC-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/CNS1-H.json",
-  "dc665c9d138b123c9b939d0011b13dd1b9275c6e43acd26d9c3c19076c9a6358",
-  3728,
-  "babeldoc/cmap/CNS1-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/CNS1-V.json",
-  "9f025f9b54296e25b5dad23721e7db515db35dc83fafbbe9ba749aedc99c3617",
-  332,
-  "babeldoc/cmap/CNS1-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/CNS2-H.json",
-  "11dbdb4fc75e06d2cee53c28a5b204f6e889b91c0c4fa7af55a48bf613babb30",
-  2053,
-  "babeldoc/cmap/CNS2-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/CNS2-V.json",
-  "e31f547da95c2198a59d559ec2acf29cc93ad7a8631905fe1de3b990992817cf",
-  54,
-  "babeldoc/cmap/CNS2-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/ETen-B5-H.json",
-  "33642fab0c9d780b8918a550fe998d8f31d009802b2b6478582c5f5c02f843a6",
-  6205,
-  "babeldoc/cmap/ETen-B5-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/ETen-B5-V.json",
-  "86d6ffb204643cf0be5b2184437ce721fa804b77f16d634869d324f306fd0cc4",
-  364,
-  "babeldoc/cmap/ETen-B5-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/ETenms-B5-H.json",
-  "6c18b30845632db2302552f0ae235a0114b9bbd13b0ff97d55b45bc89f6cecd5",
-  72,
-  "babeldoc/cmap/ETenms-B5-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/ETenms-B5-V.json",
-  "3ca47e60bee973bf6112dc8532e8a814d34aeabdf6d5ba5c735a415e1c325177",
-  429,
-  "babeldoc/cmap/ETenms-B5-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/ETHK-B5-H.json",
-  "70aec1b273ff5165fbb35d86d18888c4e427b3b4c60dbbee6c80f68875e9832e",
-  25660,
-  "babeldoc/cmap/ETHK-B5-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/ETHK-B5-V.json",
-  "522d53e9519b70c5c4bdad252a88fed2dfb2f69d1c9dbedcc6aaffa541b0f265",
-  364,
-  "babeldoc/cmap/ETHK-B5-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/EUC-H.json",
-  "15925b50b3b1ade9044ed04e1e4aa0ab6424b417bfc6985a2b2b0cb07c1ccc0a",
-  2910,
-  "babeldoc/cmap/EUC-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/EUC-V.json",
-  "ce353dd53fc77823ed3a6384565a257eadc3f7eabcea6741cf91d935f3d3c831",
-  701,
-  "babeldoc/cmap/EUC-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/Ext-H.json",
-  "c13047ff705650f9584bf877df1ae5d5f1a6334f4d0bd4a300fee538c508d0c1",
-  15891,
-  "babeldoc/cmap/Ext-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/Ext-RKSJ-H.json",
-  "3367e759f0f63358859d15ed42fd8f8654fbc2f47ce98505565a163088f95192",
-  15975,
-  "babeldoc/cmap/Ext-RKSJ-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/Ext-RKSJ-V.json",
-  "34901d871f33f37d3bd5f429f51ba08b56a1f0575771608f19202b49bf68f8e4",
-  994,
-  "babeldoc/cmap/Ext-RKSJ-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/Ext-V.json",
-  "f1ba68a027f04c56ab72cf216b806932b41f71ba3a15dc8ff3ffa16d327651d1",
-  989,
-  "babeldoc/cmap/Ext-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/GB-EUC-H.json",
-  "a96048f850ad2f37ca05119be70b323f9e49d50a49d4834fffa41f23d3975188",
-  2178,
-  "babeldoc/cmap/GB-EUC-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/GB-EUC-V.json",
-  "86a9db35ea40ef0e155e9584364c703041bdb193831cd5996fd4c3831f87561e",
-  520,
-  "babeldoc/cmap/GB-EUC-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/GB-H.json",
-  "99f3540c824e53b2b0c5910fcb003b3709ae1376437ff9de41d85189ec326abe",
-  2139,
-  "babeldoc/cmap/GB-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/GB-V.json",
-  "57811ae368634f637afef7c96ea4be6db258f05d4caef264f860f5425a3b1534",
-  516,
-  "babeldoc/cmap/GB-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/GBK-EUC-H.json",
-  "4464735ca0ff03f8ce9a6370258c320a7dee6f52f968052a1f5cae5332316203",
-  99532,
-  "babeldoc/cmap/GBK-EUC-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/GBK-EUC-V.json",
-  "fa6f4543da18bc1de2965c6e224eecd914359ba2d73bcd2cd8560097ef48637a",
-  521,
-  "babeldoc/cmap/GBK-EUC-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/GBK2K-H.json",
-  "65a92f220a28dc8f7eccbe152a80a482408f015f49b6b0888a9ded94b6c99976",
-  109298,
-  "babeldoc/cmap/GBK2K-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/GBK2K-V.json",
-  "a196500f6213dba3f59d6ef2246704a6a15b8b5da5b4ea03744424fa1888599b",
-  1044,
-  "babeldoc/cmap/GBK2K-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/GBKp-EUC-H.json",
-  "7f8c2d0c8a57b8d9d45b3115c6f49fab1e47cf9d70a268e038a3f7bc7418492b",
-  99510,
-  "babeldoc/cmap/GBKp-EUC-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/GBKp-EUC-V.json",
-  "2512a04c7fb9386ca163a97a6ea461aab3e9f9da6a8310128acea9f5b95666d3",
-  522,
-  "babeldoc/cmap/GBKp-EUC-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/GBpc-EUC-H.json",
-  "ed130ca5f0ad8e8a5334b87ea62a95468ae3fecd302b35684615baff16d7a439",
-  2196,
-  "babeldoc/cmap/GBpc-EUC-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/GBpc-EUC-V.json",
-  "a78e84c93084eff8a312ce3c87419a108ca109fd8658a5d3564a066481430ca8",
-  522,
-  "babeldoc/cmap/GBpc-EUC-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/GBT-EUC-H.json",
-  "c66670faa057bcab901b4cd28b2a5e11e2ddc79bbc7e06b926e5ff4140898cd6",
-  54802,
-  "babeldoc/cmap/GBT-EUC-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/GBT-EUC-V.json",
-  "e59133a5ac8e3ce4a01e0dfd4aca46b8b3810c8864c5e781d8d48efd5c0ccf63",
-  521,
-  "babeldoc/cmap/GBT-EUC-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/GBT-H.json",
-  "3824e28a30509234b2bab55ded5fdcb0c05c2c12d573e4c636227f2c446a68de",
-  54763,
-  "babeldoc/cmap/GBT-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/GBT-V.json",
-  "e45c0ea9a829dfff7d1ec90b336498eab9f563f454d394257582e16cd0f87bb8",
-  517,
-  "babeldoc/cmap/GBT-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/GBTpc-EUC-H.json",
-  "39a357abaaebbf2b01b6ba98ce697d5cd46c2b2a9756d7359584b4b252e5cbb2",
-  54820,
-  "babeldoc/cmap/GBTpc-EUC-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/GBTpc-EUC-V.json",
-  "5b576ac6a616ed35a61d6583bfee80f14895b7cd473a5f1d83dd02d3d68d72de",
-  523,
-  "babeldoc/cmap/GBTpc-EUC-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/H.json",
-  "8b0ea570a0a478f7edd0d3a0a208502271e8ef610e9d653d48fb46eb683ae74b",
-  2868,
-  "babeldoc/cmap/H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/Hankaku.json",
-  "eeced44cff509d892ff5ba4972c2c93c9ad75349785f351cdbc9a6a985ff0e83",
-  238,
-  "babeldoc/cmap/Hankaku.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/Hiragana.json",
-  "6d1a15665e5ee019437d9e8928cbf27fe48336f821802c7498c4b44fd86769dc",
-  200,
-  "babeldoc/cmap/Hiragana.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/HKdla-B5-H.json",
-  "c523330bf951028a2dda69ac2226791d0880d0867b2df0e22261ca6abc438f6b",
-  25384,
-  "babeldoc/cmap/HKdla-B5-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/HKdla-B5-V.json",
-  "af39377cca30f93c374d5a84ce6c83c36d89e83c6503fe092d72ec5a922fd15d",
-  340,
-  "babeldoc/cmap/HKdla-B5-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/HKdlb-B5-H.json",
-  "12a22edf25345814464529734a96954938b389bf625f874d7c3f19cf849a746f",
-  22501,
-  "babeldoc/cmap/HKdlb-B5-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/HKdlb-B5-V.json",
-  "1fc0febc466a7eac50842d1940458bf692dd75fd1a8c24eb795585ef791f4cdd",
-  340,
-  "babeldoc/cmap/HKdlb-B5-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/HKgccs-B5-H.json",
-  "6bcb9fc126a2b5e1b021d2aa3605d71c13463cfc651dd1e59518381faf59af02",
-  13642,
-  "babeldoc/cmap/HKgccs-B5-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/HKgccs-B5-V.json",
-  "490991f02d111eb6d8bdb51cca4750d6b3a2a32c1a2f3439634f8642c3dc3031",
-  341,
-  "babeldoc/cmap/HKgccs-B5-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/HKm314-B5-H.json",
-  "057b58d44aff013b0846f42fd7d89206561b9cf456aeffc3cbf9ecdd939d9b4d",
-  13405,
-  "babeldoc/cmap/HKm314-B5-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/HKm314-B5-V.json",
-  "abb3f3f6bc6427c05672bb68950b71c1991fefcb216f0afbc50447e784d65e42",
-  341,
-  "babeldoc/cmap/HKm314-B5-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/HKm471-B5-H.json",
-  "0657b0e0c0501eecc728a0de6dbd975bd119be7209bcf7b1b39ef7889a36f01e",
-  17079,
-  "babeldoc/cmap/HKm471-B5-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/HKm471-B5-V.json",
-  "2ed43250c4f899db9af6b6a89dbee00f6fdbd80cd28289e552e0bf7845b5ebc4",
-  341,
-  "babeldoc/cmap/HKm471-B5-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/HKscs-B5-H.json",
-  "28122b59e9c55b80fd0f1d8bca87e4b4a4dd3df5e42af866defbb9d221276b58",
-  25722,
-  "babeldoc/cmap/HKscs-B5-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/HKscs-B5-V.json",
-  "ac44d281ce658a71414f765498f5cc8cafefe00213b9fa007d4d3b2dcd94307e",
-  365,
-  "babeldoc/cmap/HKscs-B5-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/Identity-H.json",
-  "201a06a0306cabaf583e1b3a5add63334347a92b511c3b5f9f125ada4b48e233",
-  6404,
-  "babeldoc/cmap/Identity-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/Identity-V.json",
-  "e95f0826139f74d3c163d1f9ab13a916dbc18588a79967fc0ac8b8ed64f25735",
-  62,
-  "babeldoc/cmap/Identity-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/Katakana.json",
-  "a9f9460382e152ff3438409ab6961f48934d08c33002d37a4d7fe103f6d72900",
-  86,
-  "babeldoc/cmap/Katakana.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/KSC-EUC-H.json",
-  "bbb5454460aa04851d758c54861f1398895a40b63a8a92c8c17baf26f95bbcfd",
-  11234,
-  "babeldoc/cmap/KSC-EUC-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/KSC-EUC-V.json",
-  "d4f13995c5d5cf2295ce10a252afb209912e80f9913d05b2d5672d6ee6f158a8",
-  441,
-  "babeldoc/cmap/KSC-EUC-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/KSC-H.json",
-  "88fb83c46bd20f984da1dcfd5a166742940e655b612e4a42f985bb8bba69bfd8",
-  11214,
-  "babeldoc/cmap/KSC-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/KSC-Johab-H.json",
-  "36f780acdc830e26922549f57cc364bddb0875126f54628d486bbd9de3b44f21",
-  100922,
-  "babeldoc/cmap/KSC-Johab-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/KSC-Johab-V.json",
-  "fd33a4f62d62c34333764501cfa52de1d1c4934fba945d8d8bb6a29b04a1a63e",
-  443,
-  "babeldoc/cmap/KSC-Johab-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/KSC-V.json",
-  "16a072eb1ab2e069146f3972bfdad6a10ee063b6debc7ff54a6691fa9a5a6a8b",
-  437,
-  "babeldoc/cmap/KSC-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/KSCms-UHC-H.json",
-  "bd018272b05596412557075f8589a12e79bb9a79a7ff7112ce8ed115ddfb17e0",
-  16419,
-  "babeldoc/cmap/KSCms-UHC-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/KSCms-UHC-HW-H.json",
-  "a85f4ba52d084229d6cce80e23a97340dda56d7b20f8d1a0acc32b6733e56257",
-  16422,
-  "babeldoc/cmap/KSCms-UHC-HW-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/KSCms-UHC-HW-V.json",
-  "eb4827bd8164f897bf392d21ffc501f7d00c8bd3f049256e6d1f41d47d1e1900",
-  446,
-  "babeldoc/cmap/KSCms-UHC-HW-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/KSCms-UHC-V.json",
-  "0c6b9e9712f219f2eaabfcc481227ba3d21b9fb78c2109a29144ad64eb9a1686",
-  443,
-  "babeldoc/cmap/KSCms-UHC-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/KSCpc-EUC-H.json",
-  "a2f813b2c65f28202c32b40caad275349b4a0cd23c07aaea63bd1a2d9e5b3d4c",
-  12226,
-  "babeldoc/cmap/KSCpc-EUC-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/KSCpc-EUC-V.json",
-  "5dbf70e9c8a5d9681b6c8de504738c062f02d25325e39bf65f672b4dae2dbd00",
-  443,
-  "babeldoc/cmap/KSCpc-EUC-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/NWP-H.json",
-  "8fadb0999ec219d553ed92b7c52060fd4c8472f534e486d2dfac68ee619e42a3",
-  18143,
-  "babeldoc/cmap/NWP-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/NWP-V.json",
-  "ed345085f3f6450632f8752ef5b80c18e5c8edc056d5e5afd7bb60c8af8fcbcd",
-  1205,
-  "babeldoc/cmap/NWP-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/RKSJ-H.json",
-  "463d3aeef1331bf25c062c9034de5c3918d29e00ed6057b30dbb7f577c1cd6af",
-  2953,
-  "babeldoc/cmap/RKSJ-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/RKSJ-V.json",
-  "caddb28211b9654fe19c9bf3bee63035f6b1a4dc120d7890b16d4aca7f7be192",
-  702,
-  "babeldoc/cmap/RKSJ-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/Roman.json",
-  "b6c3e64303cbf7969b3bf314474d36e416abb98858933997e73067c9f88d06d7",
-  67,
-  "babeldoc/cmap/Roman.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniAKR-UTF16-H.json",
-  "a6abf912fd4febda93b8584674f24867406c3caf1709c65d1679888f734e3780",
-  232741,
-  "babeldoc/cmap/UniAKR-UTF16-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniAKR-UTF32-H.json",
-  "a8b4c8df2c9fedf656f60194c55e5e78bd47d2f4db0d5b7b12f625a044336ea8",
-  296773,
-  "babeldoc/cmap/UniAKR-UTF32-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniAKR-UTF8-H.json",
-  "1819bf4513f664dd22d6fce8fc4c8f33fec7038bba3df27c2e205597abba0370",
-  266575,
-  "babeldoc/cmap/UniAKR-UTF8-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniCNS-UCS2-H.json",
-  "e99af4e52969c280f0e8a4e3061cbbf02839f2cf7c65ed1faecde7b966c9da39",
-  400654,
-  "babeldoc/cmap/UniCNS-UCS2-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniCNS-UCS2-V.json",
-  "7c292cb9d637ff00e9fd808e179c3b613c306c82c9b2f95f5c49404671be84b9",
-  360,
-  "babeldoc/cmap/UniCNS-UCS2-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniCNS-UTF16-H.json",
-  "b7482199df02bea5baad6c05f404cd2aeeb221c9ced0bc111b625a523e0028df",
-  320254,
-  "babeldoc/cmap/UniCNS-UTF16-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniCNS-UTF16-V.json",
-  "98d847da91e50d8904552b6840e38f3fdb1e8cde801462f72240516153a958d8",
-  311,
-  "babeldoc/cmap/UniCNS-UTF16-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniCNS-UTF32-H.json",
-  "b8da26127760a055cb9581dc4aa1c0f93182ce8f8c107cc4cc7d4249a8d1a74c",
-  391690,
-  "babeldoc/cmap/UniCNS-UTF32-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniCNS-UTF32-V.json",
-  "25703719cb9ca5fbd07528731f28f4642497dea32c2b25641887d1ff010aefa3",
-  391,
-  "babeldoc/cmap/UniCNS-UTF32-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniCNS-UTF8-H.json",
-  "147ed1a9f8d03f28f92269a5e30859f7b0192af850217af2d194bfc0ff5dddec",
-  357287,
-  "babeldoc/cmap/UniCNS-UTF8-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniCNS-UTF8-V.json",
-  "cd32d166774dfc7ec3e8f6dabfaa59f4ef0d0916f93bc81b2737a09a1c309bad",
-  350,
-  "babeldoc/cmap/UniCNS-UTF8-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniGB-UCS2-H.json",
-  "4ebbb225e191298fa49eb54b7b973c386f1410d47ef0c0baff5f2a3f898d6fd1",
-  336533,
-  "babeldoc/cmap/UniGB-UCS2-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniGB-UCS2-V.json",
-  "bca7f5ad6a43b30459af892eb6940ce8a847eff0e07139338aa9635c60ef6740",
-  617,
-  "babeldoc/cmap/UniGB-UCS2-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniGB-UTF16-H.json",
-  "2cfb2abacfb6dd2745a434eca9b663bfa51ccafc33d1a3be0f962f9cd3162c37",
-  251806,
-  "babeldoc/cmap/UniGB-UTF16-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniGB-UTF16-V.json",
-  "48093f0386972f4458594b5b324e710ab4190b1ff5c07d8622b19547791fb3d4",
-  456,
-  "babeldoc/cmap/UniGB-UTF16-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniGB-UTF32-H.json",
-  "dbee2c0cb2ded8698676d9ff43951e1e3666bdf12360b319c051a66cb2c4f6f1",
-  319766,
-  "babeldoc/cmap/UniGB-UTF32-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniGB-UTF32-V.json",
-  "a490a4e7eb931af7c5078849cb7e6831d4dc6d7ea1eed6667e0fde4b5afc9205",
-  572,
-  "babeldoc/cmap/UniGB-UTF32-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniGB-UTF8-H.json",
-  "eaf6c6b38a297ab647c84472ba7aafbc223fdaf0cce12544cc6046722a083a7d",
-  290481,
-  "babeldoc/cmap/UniGB-UTF8-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniGB-UTF8-V.json",
-  "dd8f120454efc073ca26696d7b5043bf0c5d391b408b122cf3842c8ad9393abb",
-  513,
-  "babeldoc/cmap/UniGB-UTF8-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniJIS-UCS2-H.json",
-  "4c99cf9a6266f7d25ae5d1e341025a98250a2faa5757319aea27d99c65a26bbf",
-  205924,
-  "babeldoc/cmap/UniJIS-UCS2-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniJIS-UCS2-HW-H.json",
-  "d4cfe07909fab40a6bc4ce6cb04e08edb259a0ebda228abda9d311e9a7c437da",
-  154,
-  "babeldoc/cmap/UniJIS-UCS2-HW-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniJIS-UCS2-HW-V.json",
-  "34edf6889d645e0d60c32d49600914d060935dd277e4e11fdf83bf8b33a4d030",
-  4868,
-  "babeldoc/cmap/UniJIS-UCS2-HW-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniJIS-UCS2-V.json",
-  "71c66cfdded4860dc2fbe25a446462cf7086d3d1fb64d657a9526b59fb2e3604",
-  4775,
-  "babeldoc/cmap/UniJIS-UCS2-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniJIS-UTF16-H.json",
-  "900b0ce49013f43d7023e6b4fe46d91ba9448e1e409aa8f43cec139cbc77b71a",
-  238042,
-  "babeldoc/cmap/UniJIS-UTF16-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniJIS-UTF16-V.json",
-  "2f59f2cb49fdb590e543b2c4baef137cfd8211044c28fc49f11d9cdba8e3a6eb",
-  3951,
-  "babeldoc/cmap/UniJIS-UTF16-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniJIS-UTF32-H.json",
-  "01af270569649c555a2eca4037a037a5b842c15ac917fd6ba50b87b22c361921",
-  295294,
-  "babeldoc/cmap/UniJIS-UTF32-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniJIS-UTF32-V.json",
-  "15695ddba2893838f169eab059d33f2a84462ab7d0e34f15cd059f21cdf68f92",
-  4983,
-  "babeldoc/cmap/UniJIS-UTF32-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniJIS-UTF8-H.json",
-  "264cea26ae3b2a48a9d36961e0dc44fd30adfe659dcfa91568cac594e9db5f24",
-  266367,
-  "babeldoc/cmap/UniJIS-UTF8-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniJIS-UTF8-V.json",
-  "4ae76715f9db39c865d5559966ba4cd5cbba563cebe464a0e9c3ead888dc8eff",
-  4483,
-  "babeldoc/cmap/UniJIS-UTF8-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniJIS2004-UTF16-H.json",
-  "d572f1f6fba608dce2639a44ffab7b99ee18b6908fab0e2dd6c196a20d251956",
-  238119,
-  "babeldoc/cmap/UniJIS2004-UTF16-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniJIS2004-UTF16-V.json",
-  "b594cafb5bc59c4d41ea9a2b162a6c7ff79345f721e5178214285b5c0533081c",
-  3955,
-  "babeldoc/cmap/UniJIS2004-UTF16-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniJIS2004-UTF32-H.json",
-  "b39c9a2253f417e7c80aac13b7bec0c3a8f090cac3d45673b873c153fd8899cd",
-  295371,
-  "babeldoc/cmap/UniJIS2004-UTF32-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniJIS2004-UTF32-V.json",
-  "1aae9a2f3e006ce1d4bc3556580d40c9969e764bc296655676b1ba2792ebb570",
-  4987,
-  "babeldoc/cmap/UniJIS2004-UTF32-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniJIS2004-UTF8-H.json",
-  "eb57065ad27134bf92c89b2bcb78f69227c7e1f8bc2615793778dab5b8c822c3",
-  266444,
-  "babeldoc/cmap/UniJIS2004-UTF8-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniJIS2004-UTF8-V.json",
-  "394d4fa3eb9d452d277ad8943fd7f5b71c02aba0053e2f3b8683b05b9953d340",
-  4487,
-  "babeldoc/cmap/UniJIS2004-UTF8-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniJISPro-UCS2-HW-V.json",
-  "b787b3c30cb2ad714c8e902783dd0913b19f64dc6fcee099ea19db2b0a1383cb",
-  4994,
-  "babeldoc/cmap/UniJISPro-UCS2-HW-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniJISPro-UCS2-V.json",
-  "d56951a4404a9a3b2cec07cfb30d7d238478dcfc694efc081e6c675d9a826aec",
-  4901,
-  "babeldoc/cmap/UniJISPro-UCS2-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniJISPro-UTF8-V.json",
-  "9fe3dc03dc663c26b74f9cf18aba2adb666dab684da058920ffbd762b49f2e2d",
-  5726,
-  "babeldoc/cmap/UniJISPro-UTF8-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniJISX0213-UTF32-H.json",
-  "9498c29f71e1f8ee642cc9fc0b29e006d28d8490a08d9bd95392904d00e95c08",
-  295246,
-  "babeldoc/cmap/UniJISX0213-UTF32-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniJISX0213-UTF32-V.json",
-  "c91e4f6af29aa614960baeab56dab35b1cb0c7e9547e7b7149664cd94e8ac35f",
-  4908,
-  "babeldoc/cmap/UniJISX0213-UTF32-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniJISX02132004-UTF32-H.json",
-  "b85450af1a79fa9bcbb7056c89b0273c357d8e835656eaa4321e03f8f7a9bd6f",
-  295323,
-  "babeldoc/cmap/UniJISX02132004-UTF32-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniJISX02132004-UTF32-V.json",
-  "ab5f8e62c4c206206ee1b75dd870d8f44c303a0b46141e042df274bc4921ea3c",
-  4912,
-  "babeldoc/cmap/UniJISX02132004-UTF32-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniKS-UCS2-H.json",
-  "f1c0f6066f523c86361e3a3d7529103fb59870148f420d2e57b0256bc8146b5a",
-  202706,
-  "babeldoc/cmap/UniKS-UCS2-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniKS-UCS2-V.json",
-  "73a21783e7999f7eb18228dbfa2eef02cea7ceda7cdf7e49bbfd5c4726c34052",
-  492,
-  "babeldoc/cmap/UniKS-UCS2-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniKS-UTF16-H.json",
-  "bf628d68c52195d3526ca3fb233b144e26024605659bb19ce3b0b2630b163706",
-  153894,
-  "babeldoc/cmap/UniKS-UTF16-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniKS-UTF16-V.json",
-  "7f2991067fe02bf3331e0eaaf9226ac36151008753428511b4c04f6ab2e228b6",
-  403,
-  "babeldoc/cmap/UniKS-UTF16-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniKS-UTF32-H.json",
-  "26fe15643cf8266d22467eb05e6a83411a817a0c589ce4d67f54fb5857b4b18f",
-  195998,
-  "babeldoc/cmap/UniKS-UTF32-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniKS-UTF32-V.json",
-  "5c65ff46b764cf8be17aa7ea82f41e68ca3d32e8815485724b7040e9bf9b41b8",
-  503,
-  "babeldoc/cmap/UniKS-UTF32-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniKS-UTF8-H.json",
-  "c2573783c077411d207f315feb007ac4eac170c1274c24fe610f3006e578249f",
-  177154,
-  "babeldoc/cmap/UniKS-UTF8-H.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/UniKS-UTF8-V.json",
-  "2091caca519147efa3d337523c62e1ed56877f459297c2d6519d3660953b2f61",
-  452,
-  "babeldoc/cmap/UniKS-UTF8-V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/V.json",
-  "9b69d1dad0f904b13fddfe4ca433936ab3772cdb4b2592997d68f2207013b8d9",
-  697,
-  "babeldoc/cmap/V.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/cmap/WP-Symbol.json",
-  "966fcbd2b20e61ee5d7925bd05d95c79c752e1f110c1a232b31dcd25e3a3b9f5",
-  588,
-  "babeldoc/cmap/WP-Symbol.json"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/GoNotoKurrent-Bold.ttf",
-  "6f5ab7b16acedeac76625f75159d9d303be85b291d47376760a1c9f87802853e",
-  15303772,
-  "babeldoc/fonts/GoNotoKurrent-Bold.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/GoNotoKurrent-Regular.ttf",
-  "2f2cee5fbb2403df352ca2005247f6c4faa70f3086ebd31b6c62308b5f2f9865",
-  15515760,
-  "babeldoc/fonts/GoNotoKurrent-Regular.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/KleeOne-Regular.ttf",
-  "74cb0a6523cc22b221ceaa7b78b56cea66512ec14b4145fd0102ffe27c30d084",
-  8724704,
-  "babeldoc/fonts/KleeOne-Regular.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/LXGWWenKaiGB-Regular.1.520.ttf",
-  "252cde5857f7ce57ce76f7e2e1d2e91c1f912f1f4c13c7e4fb295b5fdf5923ed",
-  24903712,
-  "babeldoc/fonts/LXGWWenKaiGB-Regular.1.520.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/LXGWWenKaiTC-Regular.1.520.ttf",
-  "a36b11f231a923ad12a9bc045e54e6b1987dad5a6a201b6ea9e1093f9968e348",
-  15348376,
-  "babeldoc/fonts/LXGWWenKaiTC-Regular.1.520.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/MaruBuri-Regular.ttf",
-  "803429881927c79dbb49497274244e72b672c56e0503f28262503f77524cba7a",
-  3268988,
-  "babeldoc/fonts/MaruBuri-Regular.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/NotoSans-Bold.ttf",
-  "379bda1de5ceb6c81a6e0b7f8346d36e12b3202757fcba90a42dc5a7f8d5df38",
-  630964,
-  "babeldoc/fonts/NotoSans-Bold.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/NotoSans-BoldItalic.ttf",
-  "7c53c6334c7f7847201ba6ed93e4e00088b2ffae613aef69fb581153f347cac2",
-  644340,
-  "babeldoc/fonts/NotoSans-BoldItalic.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/NotoSans-Italic.ttf",
-  "feb3e57888ce3acb604f270c278cfb304c674306518771619ddbdefca42a066b",
-  642344,
-  "babeldoc/fonts/NotoSans-Italic.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/NotoSans-Regular.ttf",
-  "fe8c022f48d8dd29f17b744d16f9346f4357e16f7d4f7be58b000ae7c291b614",
-  629024,
-  "babeldoc/fonts/NotoSans-Regular.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/NotoSerif-Bold.ttf",
-  "2015eba9ca7ca5cf7320bd5e6740439f84b55eefad7208e63b9b6d32e8c82410",
-  506864,
-  "babeldoc/fonts/NotoSerif-Bold.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/NotoSerif-BoldItalic.ttf",
-  "c49e9f86cc43e05e8e5e8da53a7e00568fac08e2afb93b0d7979a2ea94fd6171",
-  535724,
-  "babeldoc/fonts/NotoSerif-BoldItalic.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/NotoSerif-Italic.ttf",
-  "be429bb62448b615f62cf7817d6a801fbc209e6cd2c11ffa15801f6d7dfac7cf",
-  535340,
-  "babeldoc/fonts/NotoSerif-Italic.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/NotoSerif-Regular.ttf",
-  "76b746ed54a2f83fa41db9a85a43b4b39900dbdb8ae40ec3d93950b0b00c4bd7",
-  504932,
-  "babeldoc/fonts/NotoSerif-Regular.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/SourceHanSansCN-Bold.ttf",
-  "2dcaecc0dcba896fdc48e32617633123d91fa80c7eb9f7ae7c836da70e45ce88",
-  10174460,
-  "babeldoc/fonts/SourceHanSansCN-Bold.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/SourceHanSansCN-Regular.ttf",
-  "dd4ae04ab7d33f43202750cf755b2ba47a2122ba41412954e562da459337bbf6",
-  10397552,
-  "babeldoc/fonts/SourceHanSansCN-Regular.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/SourceHanSansHK-Bold.ttf",
-  "34fa1add2c9e7e8ee3fbb205a6ef5e8cb97f0393bbfe57c709273040cf10f48c",
-  6856692,
-  "babeldoc/fonts/SourceHanSansHK-Bold.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/SourceHanSansHK-Regular.ttf",
-  "b5a170508f5c3441b183d1eae39ec0f99545cab64918d07260492783bd5fa297",
-  6999792,
-  "babeldoc/fonts/SourceHanSansHK-Regular.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/SourceHanSansJP-Bold.ttf",
-  "e35443f4e468d7a038191c4bc5fc51bf7242bc12052eb427c07f00a1c3cec0fd",
-  5603068,
-  "babeldoc/fonts/SourceHanSansJP-Bold.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/SourceHanSansJP-Regular.ttf",
-  "4fb6ea21d30d3fe1751e590786950e9153bfc31e2669ac3528bd2f641b791d76",
-  5723960,
-  "babeldoc/fonts/SourceHanSansJP-Regular.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/SourceHanSansKR-Bold.ttf",
-  "51997e299785a2bc10806d95ff4fae0b1363caddea63c4e9fb43ee7d1dc899e0",
-  5858892,
-  "babeldoc/fonts/SourceHanSansKR-Bold.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/SourceHanSansKR-Regular.ttf",
-  "061c9a55b6b731af2a4667f06efb82ed7c80ba99d5350c1bba76f80472ea304f",
-  5961704,
-  "babeldoc/fonts/SourceHanSansKR-Regular.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/SourceHanSansTW-Bold.ttf",
-  "4cb4a8b665ef687fbfa15f4e5d551296d820183c68a324fb2432c88fa441c1e4",
-  6883224,
-  "babeldoc/fonts/SourceHanSansTW-Bold.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/SourceHanSansTW-Regular.ttf",
-  "e081fa19f3e92668c441c0e925ddc9ca35ed743d7c5d3308231a3c9a71302967",
-  7024812,
-  "babeldoc/fonts/SourceHanSansTW-Regular.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/SourceHanSerifCN-Bold.ttf",
-  "fafd6dc09a0ba3be1ac224aec3ff0befab97964c4ffba6b16f789702106577aa",
-  14134156,
-  "babeldoc/fonts/SourceHanSerifCN-Bold.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/SourceHanSerifCN-Regular.ttf",
-  "8ba5ec09db04b1d1599edeff3fb5627ca11eaaf85e339e5c32684cb94e806993",
-  14047768,
-  "babeldoc/fonts/SourceHanSerifCN-Regular.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/SourceHanSerifHK-Bold.ttf",
-  "52698377eb509bb60271fec92a26045f055958af7ace4c332eee2dfe1754776d",
-  9532580,
-  "babeldoc/fonts/SourceHanSerifHK-Bold.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/SourceHanSerifHK-Regular.ttf",
-  "cf43b8a00e3e7e35c5e3d7d8d05dd2d21aeaaa386f0c4fa6665c29a11ea01b73",
-  9467292,
-  "babeldoc/fonts/SourceHanSerifHK-Regular.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/SourceHanSerifJP-Bold.ttf",
-  "cbd7e67a0bc51b2da1d962a0de9a7745ad99a40a22febf6c56666119d21bfabe",
-  7811832,
-  "babeldoc/fonts/SourceHanSerifJP-Bold.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/SourceHanSerifJP-Regular.ttf",
-  "3f3ecec06d2cfa6a9eb57469f75c7f551c4281741465e8eb1d6953f22abe453c",
-  7748816,
-  "babeldoc/fonts/SourceHanSerifJP-Regular.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/SourceHanSerifKR-Bold.ttf",
-  "1e04d390823d458fc850f48d8fe6da19b55525249a5e63dded5690c288e138e1",
-  12387920,
-  "babeldoc/fonts/SourceHanSerifKR-Bold.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/SourceHanSerifKR-Regular.ttf",
-  "140861eba42585f3280a47d4c5199449386b0f986c7ab2c67fd5aa1615bb15d7",
-  12459924,
-  "babeldoc/fonts/SourceHanSerifKR-Regular.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/SourceHanSerifTW-Bold.ttf",
-  "a4d7ad443bccb130decc358cfbf3fea92d66cae22113cc9ac26c0200ed91b7cb",
-  9551724,
-  "babeldoc/fonts/SourceHanSerifTW-Bold.ttf"
- ],
- [
-  "asset",
-  "https://raw.githubusercontent.com/funstory-ai/BabelDOC-Assets/1eeeec2a63b05fe6fe7a1f45f0955a8fa98793c4/fonts/SourceHanSerifTW-Regular.ttf",
-  "53b849ebd349db18bf574e3cbb1307c903cc036b98ff009e3f445632b7e09a7f",
-  9486772,
-  "babeldoc/fonts/SourceHanSerifTW-Regular.ttf"
  ],
  [
   "asset",
@@ -2388,9 +645,9 @@
  ],
  [
   "asset",
-  "https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken",
-  "446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d",
-  3613922,
-  "babeldoc/tiktoken/fb374d419588a4632f3f557e76b4b70aebbca790"
+  "https://raw.githubusercontent.com/ArtifexSoftware/urw-base35-fonts/3c0ba3b5687632dfc66526544a4e811fe0ec0cd9/fonts/StandardSymbolsPS.ttf",
+  "cbb297e02aff8f3067b1c53c3047dcd42dec6b420a6766d640d2d0cbe223c0e5",
+  24400,
+  "share/fonts/StandardSymbolsPS.ttf"
  ]
 ]

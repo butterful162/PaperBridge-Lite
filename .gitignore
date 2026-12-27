@@ -53,3 +53,15 @@ workspace*.json
 *credentials*.json
 !docs/reader.png
 !docs/review.png
+
+# Local installer inputs and developer source cache
+downloads-v1/
+*.part
+*.partial
+*.crate
+*.tar.gz
+*.tar.xz
+*.tar.bz2
+*.tgz
+*.tiktoken
+*.pt

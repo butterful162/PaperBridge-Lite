@@ -36,7 +36,7 @@ partial class Shell : Window
         base.Icon=System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/assets/PaperBridge.ico"));
         vm=new(demo);
         stateFile=LocalStore.FileName(testFolder);
-        Title="PaperBridge-Lite    ·    5.0.0 RC5    ·    "+(demo?"离线演示":ModeLabel);
+        Title="PaperBridge-Lite    ·    5.0.0 RC7    ·    "+(demo?"离线演示":ModeLabel);
         Width=Math.Min(1520,SystemParameters.WorkArea.Width*.94);
         Height=Math.Min(1040,SystemParameters.WorkArea.Height*.93);
         MinWidth=Math.Min(700,Width); MinHeight=Math.Min(540,Height); WindowStartupLocation=WindowStartupLocation.CenterScreen;
@@ -51,7 +51,9 @@ partial class Shell : Window
             if(busy||changing){e.Cancel=true;return;}if(!demo && ready)SaveLocal();};
         resize.Tick+=(_,_)=>{resize.Stop();if(!Overlay) Draw(true);};
         SizeChanged+=(_,_)=>{if(IsLoaded){resize.Stop();resize.Start();}};
-        DpiChanged+=(_,_)=>resize.Start();
+        // An Image also raises this routed event on first measure. Only a
+        // change of the window's own DPI should rebuild and cancel the reader.
+        DpiChanged+=(_,e)=>{if(ReferenceEquals(e.OriginalSource,this))resize.Start();};
         Closed+=(_,_)=>renderCancel?.Cancel();
         PreviewKeyDown+=(_,e)=>{
             if(e.IsRepeat&&e.Key==Key.Enter){e.Handled=true;return;}

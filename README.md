@@ -2,13 +2,17 @@
 
 把英文论文 PDF 译成中文，保留一份可逐页对照的双语 PDF。Windows 桌面版把本地预检、逐篇授权、续译、语义审核和导出放在一个工作区内。
 
-**Windows x64 · 5.0.0-rc.5 联网安装候选**　[安装与使用](docs/windows.md) · [发行说明](docs/release.md) · [构建与依赖](windows/packaging/README.md) · [English](#english)
+**Windows x64 · 5.0.0-rc.7 联网安装候选**　[安装与使用](docs/windows.md) · [发行说明](docs/release.md) · [构建与依赖](windows/packaging/README.md) · [English](#english)
 
-> GUI 源码与联网安装器仍在审核，尚无公开下载。安装器约 1.96 MiB，确认安装后还需从多个上游站点下载约 756 MiB。此版本没有离线包或便携包。需要原有命令行版，请使用 [v0.1.0-beta.5](https://github.com/butterful162/PaperBridge-Lite/releases/tag/v0.1.0-beta.5) 和 [CLI 中文指南](README_zh.md)。根目录的 `install.ps1` 用于旧 CLI。GUI 独立放在 [windows/](windows/)。
+> RC7 供审查，尚无可公开下载的 Windows 安装包。安装器约 121.18 MiB，首次联网另取约 310.62 MiB，合计约 431.80 MiB。系统需另备微软 .NET 10 桌面和 VC++ v14 运行库（均为 x64）。没有离线整包或便携包。需要原有命令行版，请使用 [v0.1.0-beta.5](https://github.com/butterful162/PaperBridge-Lite/releases/tag/v0.1.0-beta.5) 和 [CLI 中文指南](README_zh.md)。根目录的 `install.ps1` 用于旧 CLI。GUI 独立放在 [windows/](windows/)。
 
 ![双语阅读器在同一页并列展示英文和中文](docs/reader.png)
 
-*两张图由 RC5 桌面程序的离线演示界面渲染。使用合成样稿，页面中的任务、金额和审核结果仅作演示。*
+*沿用 RC5 真实桌面程序的离线演示截图，版本号与当前候选不同。使用合成样稿，页面中的任务、金额和审核结果仅作演示。*
+
+## 初次安装
+
+按[Windows 指南](docs/windows.md)核对来源、摘要和系统要求。满足前提后双击安装器，确认条款，选择 **确认并联网安装**。进度窗口可以取消，重新运行会检查缓存并尽可能续传。已有本机完整缓存时选 **从本地文件安装…**。用户数据与程序分开保存。
 
 ## 先预检，再决定是否翻译
 
@@ -41,6 +45,6 @@
 
 ## English
 
-PaperBridge-Lite translates English research PDFs into Chinese and provides side-by-side PDFs. The Windows x64 GUI and web installer sources are under [windows/](windows/). Setup requires the VC++ v14 x64 runtime and fetches about 756 MiB from third-party sites after confirmation. No Windows installer or portable download is cleared for publication. The [existing CLI](CLI.md) remains on its own beta track.
+PaperBridge-Lite translates English research PDFs into Chinese and provides side-by-side PDFs. The Windows x64 GUI and web installer sources are under [windows/](windows/). The RC7 installer (121.18 MiB) requires the system .NET 10 Desktop and Visual C++ v14 x64 runtimes. With your consent, it retrieves about 310.62 MiB of pinned files from upstream sites. Downloads can resume. You can also select a complete local cache. No Windows installer or portable download is cleared for publication. The [existing CLI](CLI.md) remains on its own beta track.
 
 Local preflight makes no translation requests. Confirming a paper can transmit text to an external service and consume your ChatGPT allowance via Codex CLI or incur DeepSeek API charges. Review interrupted jobs before resuming. Exports may be partial or unreviewed. Both views were rendered by the RC5 WPF application in offline demo mode using synthetic data. Builds are unsigned. Clean Windows installation and long-paper throughput remain unverified.

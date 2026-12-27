@@ -5,12 +5,14 @@ from pathlib import Path
 import json
 from hashlib import sha256
 import re
-from collections import Counter
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from make_resources import verify as verify_resources
 
 out=Path(sys.argv[1]).resolve()
 archive=out/"project.zip"
 root=Path(__file__).resolve().parent
-assert __debug__
+if not __debug__:
+    raise SystemExit("Optimized Python disables required audit checks")
 installer=next(out.glob("*-setup.exe"))
 with archive.open("rb") as a,installer.open("rb") as b:
     stub=b.read(installer.stat().st_size-archive.stat().st_size)
@@ -29,12 +31,15 @@ with ZipFile(archive) as z:
     assert "app/SUPPLEMENT.txt" in project and all(k.startswith("app/") for k in project)
     for n in ("online.lock.json","obtain.py"):
         assert z.read(".obtain/"+n)==(root/n).read_bytes()
-    assert project|{"files.sha256","PaperBridge-Lite.exe",".obtain/online.lock.json",".obtain/obtain.py"}==set(keys)
+    assert project|{"files.sha256","PaperBridge-Lite.exe",".obtain/online.lock.json",".obtain/obtain.py",".obtain/resources.zip"}==set(keys)
+    with z.open(".obtain/resources.zip") as resources:
+        verify_resources(resources)
     assert not any(k.lower().endswith((".whl",".onnx",".nupkg",".ttf",".otf",".conda")) for k in keys)
     assert {k for k in keys if k.lower().endswith((".dll",".exe"))}=={"PaperBridge-Lite.exe","app/desktop/bin/Release/net10.0-windows/PaperBridge-Lite.dll"}
     suspect=[]
     markers=["pdf2zh-adapter",r"\Users\User","DQ-DETR","workspace-g4","gui-g4"]
     for k in keys+["#stub"]:
+        if k==".obtain/resources.zip":continue  # checked byte-for-byte against asset pins above
         data=stub if k=="#stub" else z.read(k)
         if k in project: assert sha256(data).hexdigest()==listing[k]
         if re.search(r"(^|/)(auth\.json|\.codex|\.api-slots|\.recovery|\.git|workspace\.json|g2b-data|\.env|plans|work)(/|$)|\.(pdf|sqlite3?|dpapi|db|key|log|jsonl|pdb|pyc)$",k,re.I):

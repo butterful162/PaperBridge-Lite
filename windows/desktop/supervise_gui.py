@@ -10,7 +10,7 @@ import sys
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from g1_paths import DATA, DESKTOP, HOME, PLANS, RUNTIME, fixed, setup
 setup()
-from product_paths import WORK, DATA_ROOT
+from product_paths import WORK, DATA_ROOT, known_folder
 from paperbridge.daily.resources import gui_resource, supervise
 from memory_modes import startup
 
@@ -39,7 +39,10 @@ if __name__=="__main__":
     info=startup(fixed(DATA/"workspace.memory.json"))
     snapshot=json.dumps(info)
     (where/"memory.json").write_text(snapshot,encoding="utf8")
-    command=[str(RUNTIME/"dotnet/dotnet.exe"),str(DESKTOP/"bin/Release/net10.0-windows/PaperBridge-Lite.dll"),"--window"]
-    env=dict(os.environ,PAPERBRIDGE_USER_ROOT=str(DATA_ROOT),PAPERBRIDGE_MEMORY_START=snapshot,DOTNET_ROOT=str(RUNTIME/"dotnet"),DOTNET_MULTILEVEL_LOOKUP="0")
+    dotnet=fixed(known_folder(38)/"dotnet")
+    command=[str(fixed(dotnet/"dotnet.exe")),str(DESKTOP/"bin/Release/net10.0-windows/PaperBridge-Lite.dll"),"--window"]
+    env=dict(os.environ,PAPERBRIDGE_USER_ROOT=str(DATA_ROOT),PAPERBRIDGE_MEMORY_START=snapshot,DOTNET_ROOT=str(dotnet),DOTNET_MULTILEVEL_LOOKUP="0",DOTNET_ROLL_FORWARD="LatestPatch")
+    for key in ("DOTNET_STARTUP_HOOKS","DOTNET_ADDITIONAL_DEPS","DOTNET_SHARED_STORE","DOTNET_ROLL_FORWARD_TO_PRERELEASE"):
+        env.pop(key,None)
     if not supervise(where,command,target=where,resource=gui_resource(info["active"]),worker_env=env,deadline=float("inf")):
         raise SystemExit(1)

@@ -1,35 +1,44 @@
-# Windows x64 联网安装器构建与修改
+# Windows x64 构建、验证和替换依赖
 
-5.0.0-rc.5 仅构建联网安装器，尚未获准发布。使用干净的 Windows x64 源码目录、Python 3.12、[.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 及 WindowsDesktop 引用包、系统 .NET Framework 4.8 与其 Framework64 编译器。请先阅读 [许可与站点条件](THIRD_PARTY.md)、[基础声明](NOTICES.txt) 和 [补编](SUPPLEMENT.txt)。不需要翻译凭据。
+5.0.0-rc.7 审查候选。先读[站点和许可](THIRD_PARTY.md)、[上游源码](SOURCES.md)、[基础声明](NOTICES.txt)、[补编](SUPPLEMENT.txt)和 [Rust 声明](RUST_NOTICES.txt)。此构建生成一个混合联网安装器。公开分发要单独核定许可边界和源码提供方式。
 
-## 从 windows 目录编译
+## 从 windows 目录构建
 
-以下 PowerShell 命令使用新的短路径输出目录。编译只需要项目文件及上述工具链。请勿启用 Python 优化模式，校验使用断言。不要把其他目录的 DLL、环境或测试文件混入源码。
+需要新的短路径源码目录、Windows x64、系统 .NET Framework 4.8、[.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 与 WindowsDesktop 引用包。封装调用 SDK 自带的 Roslyn 和 Windows .NET Framework64 引用文件。维护构建使用 SDK 10.0.302、Python 3.13.9，客户端 Python 则固定为 3.12.10。请勿开启 Python 优化。不要把别的目录、翻译凭据、编译缓存或旧运行包复制进源码树。
+
+`make_resources.py` 仅在提供 `--fetch` 时联网，按 `assets.csv` 在固定提交取回 180 份 OFL 字体与 Adobe 映射。已有本地 SHA-256 文件名缓存时可去掉该选项。资源 ZIP 没有上游可执行文件。请保持临时目录在项目外，输出目录不得已存在同名产物。
 
 ~~~powershell
 $root = (Get-Location).Path
-$out = Join-Path $env:TEMP ('pb-' + [guid]::NewGuid().ToString('N').Substring(0,8))
+$work = Join-Path $env:TEMP ('pb-' + [guid]::NewGuid().ToString('N').Substring(0,8))
+$cache = Join-Path $work 'assets'
+$out = Join-Path $work 'build'
+$zip = Join-Path $work 'resources.zip'
+New-Item -ItemType Directory -Path $work -ErrorAction Stop | Out-Null
+python -B -I -X utf8 ./packaging/make_resources.py $cache $zip --fetch
+if ($LASTEXITCODE) { throw 'Resources failed' }
 try { & ./desktop/build.ps1 } finally { Set-Location -LiteralPath $root }
 if ($LASTEXITCODE) { throw 'Desktop build failed' }
-python -B -I -X utf8 ./packaging/build.py $out
+python -B -I -X utf8 ./packaging/build.py $out $zip
 if ($LASTEXITCODE) { throw 'Packaging failed' }
 python -B -I -X utf8 ./packaging/audit.py $out
 if ($LASTEXITCODE) { throw 'Payload verification failed' }
 Get-Content "$out/SHA256SUMS.txt"
 ~~~
 
-`build.py` 生成应用配置、双锁清单与启动器，再封装项目 ZIP 及联网引导器。`audit.py` 核对内嵌归档、清单摘要、程序文件、获取脚本和锁。编译和压缩时间等会影响 EXE 摘要。`stage` 只包含项目文件，组装前不可运行。`runtime.py` 仅复用文件复制与哈希工具，请勿按旧流程运行。保留 `release-c40.json` 的 unsealed 源模板，构建时在暂存区封装。
+`build.py` 封装前复核资源，按模板生成候选清单、双锁、启动器、项目 ZIP 和安装器。`audit.py` 回读内嵌归档、清单和文件哈希，检查资源与敏感标记。不同工具链或换行转换可能改变产物摘要。`stage` 只是项目文件，不可单独运行。`release-c40.json` 保持为 unsealed 源模板。请勿以编辑封装成品或关闭校验替代重建。
 
-## 取件和隔离验证
+## 装配验证
 
-[Bootstrap.cs](Bootstrap.cs) 固定 x64 [Python 3.12.10 NuGet](https://www.nuget.org/packages/python/3.12.10) 的 URL 和 SHA-256。另 342 项见 [online.lock.json](online.lock.json)，每行依次为种类、HTTPS 地址、SHA-256、字节数和资产目标。`obtain.py` 按 [runtime.sha256](runtime.sha256) 选择固定文件，最终按 `files.sha256` 检查完整应用。用户安装前需满足[系统要求](../../docs/windows.md)，确认访问第三方站点。源包和 EXE 不包含完整依赖源码。
+[online.lock.json](online.lock.json) 每行依次为类型、HTTPS URL、SHA-256、字节数和资源目标路径。93 个原件包括 Python NuGet 包、71 个应用 wheel、临时 zstandard、18 个 Conda 包、版面权重和符号字体。`Bootstrap.cs` 预检 Python，`obtain.py` 离线选取 [runtime.sha256](runtime.sha256) 中 8,050 项。运行目录不使用私有 .NET/VC++/UCRT。详见[用户安装前提](../../docs/windows.md)。
 
-可在独立 Windows 账户使用本地输入测试。将有权使用的原始包按 URL 末段命名，放入若干目录，首目录必须包含 `python.3.12.10.nupkg`。传入分号分隔的绝对目录，目录名不得包含分号或以反斜杠结尾。示例假设已将所有输入放入 `C:\PBInputs`。目标必须不存在。该模式不联网，不创建快捷方式或卸载项。避免在个人正式账户测试。
+测试账户可勾选保留下载缓存，或准备自己有权使用的原始包。文件名可以是原始 URL 末段或小写 SHA-256。`/prepare` 接受分号分隔的本地输入目录，目录名不能有分号或末尾反斜杠。此模式只读本地输入，不联网、不注册软件。目标必须尚不存在，使用短路径。以下示例接续上面的 PowerShell 会话。
 
 ~~~powershell
-$target = Join-Path $out 'assembled'
+$inputs = Join-Path $env:LOCALAPPDATA 'PaperBridge-Lite-Setup\downloads-v1'
+$target = Join-Path $work 'check'
 $exe = (Get-Item "$out/*-web-setup.exe").FullName
-& $exe /prepare $target /quiet 'C:\PBInputs' | Out-Host
+& $exe /prepare $target /quiet $inputs | Out-Host
 if ($LASTEXITCODE) { throw 'Assembly failed' }
 & "$target/PaperBridge-Lite.exe" /verify /quiet | Out-Host
 if ($LASTEXITCODE) { throw 'Verification failed' }
@@ -37,12 +46,13 @@ if ($LASTEXITCODE) { throw 'Verification failed' }
 if ($LASTEXITCODE) { throw 'First use check failed' }
 ~~~
 
-## 替换兼容的动态库
+`check_first.py` 将测试进程的本地数据重定向到临时目录，只做首次初始化与正反向校验，不派发翻译。运行树按桌面功能裁剪，未安装通用 CLI、Gradio、其他云翻译 SDK 等完整依赖。修改需要在独立副本上验证受影响的导入、渲染、排版和导出路径。
 
-允许按适用许可修改库、调试修改并重新构建。本项目的清单不需要维护者私钥。直接改动已封装目录会触发旧摘要。请在独立源码副本中重建。
+## 修改和重封装
 
-1. 例如替换 libiconv，使用兼容 Windows x64 ABI 的构建，保留许可证、修改说明和构建输入。包内保持 `Library/bin/iconv.dll` 与 `Library/bin/charset.dll` 两条路径。用 `Get-FileHash -Algorithm SHA256` 对包和解出的库分别取小写摘要。
-2. 在 online.lock.json 更新对应 conda 记录的地址、包摘要和大小。私有本地测试可用 `https://example.invalid/` 加独有文件名作标识，并只使用上述离线准备模式。在 runtime.sha256 更新两个 `app/runtime/poppler/` 文件的摘要。不得借此移除验证。
-3. 为自己的修改分配新版本，同步 desktop/PaperBridge.G0.csproj、desktop/Shell.cs、PaperBridge-Lite/api_release.py 及 PaperBridge-Lite/release-c40.json。按上文重新构建、组装、验证。用合成 PDF 运行 pdftotext 和 pdftoppm，测试受影响路径。其他组件若改变文件布局，还需更新提取规则和声明。
+按适用许可可以修改、调试和替换兼容组件。无需维护者私钥。直接换掉已封装的文件会触发完整性校验。RC7 不装配先前涉及的 libiconv、gettext、GLib、Cairo 或 FFmpeg DLL。以下提供源级替换实例的操作方法，不能据此认定所有 LGPL 义务已经满足。
 
-[Python 索引](python.csv)、[Conda 配方入口](conda.csv)、[资产索引](assets.csv) 供溯源。是否允许向他人提供相应组合、还需要哪些对应源码及版权材料，须按实际修改及分发内容另行核查。
+1. 以 FreeType 为例，按 `conda.csv`、`recipes.csv`、`sources.csv` 获取匹配的原始包、配方、补丁和源码。使用兼容 Windows x64 ABI 的构建，按 FTL 保留许可、版权和修改说明，制作含 `Library/bin/freetype.dll` 的 .conda 输入。检查实际导入及依赖。
+2. 对包、库分别计算 SHA-256，更新 `online.lock.json` 的对应来源、大小和哈希及来源索引。仅供自己本地验证的自建包应使用自己的目录和 `/prepare`，保持原有受限网络来源策略，禁止在公共构建里指向没有实际依据的地址。在 `runtime.sha256` 同步更新 `app/runtime/poppler/freetype.dll` 和 `app/runtime/python/Lib/site-packages/freetype/libfreetype.dll`，关联依赖如有变化也须相应更新。
+3. 为自己的构建设置独立版本，更新 `desktop/PaperBridge.G0.csproj`、`desktop/Shell.cs`、`PaperBridge-Lite/api_release.py` 和 `PaperBridge-Lite/release-c40.json`。按上文重新构建、装配、校验。检查两个入口的字体加载、字形尺寸、合成 PDF 和阅读器。修改三个带 VC++ 导入名映射的扩展时，同时复核 `obtain.py` 里的输入哈希与输出摘要，严禁修改微软运行库或伪造签名。
+4. 若引入受 LGPL 限制的库，需按具体版本和链接方式重新核实源码、目标文件或其他重链接条件，确保实际可替换、可调试。项目未通过该路径授权重新分发现成的混合运行树。

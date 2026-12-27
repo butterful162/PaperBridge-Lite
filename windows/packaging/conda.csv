@@ -1,19 +1,10 @@
 name,version,package_sha256,package_url,upstream_terms
-bzip2,1.0.8,04767466ee9227c9c57ab2c6503e0149177d34111c7418d2f420297acb1eb229,https://conda.anaconda.org/conda-forge/win-64/bzip2-1.0.8-h0ad9c76_10.conda,bzip2-1.0.6
-cairo,1.18.4,167be08bde10daeefc505673966c470e8e236195c4edc2000a8d2441bc72a28b,https://conda.anaconda.org/conda-forge/win-64/cairo-1.18.4-h477c42c_3.conda,LGPL-2.1-only or MPL-1.1
-fontconfig,2.18.3,f26139e3c774a6434c8a73381c08e3d2a4c2f9d9ef9587c66aab8836211ee2ec,https://conda.anaconda.org/conda-forge/win-64/fontconfig-2.18.3-hd47e2ca_1.conda,MIT
 icu,78.3,75c549b55b673e15de8785a8e5dd85bca7eb612eee0ff4dc8d7bdaa15eacbdbb,https://conda.anaconda.org/conda-forge/win-64/icu-78.3-h5112557_2.conda,MIT
-krb5,1.22.2,63ff03324e903eb01a715ccf357df56d66224e61952fd6615d86490ebefb3285,https://conda.anaconda.org/conda-forge/win-64/krb5-1.22.2-h719d79b_2.conda,MIT
 lcms2,2.19.1,7c5f96b473b721a4279708b448591dc3d89ed274280ff480dea1b4f9b13e1fcd,https://conda.anaconda.org/conda-forge/win-64/lcms2-2.19.1-hf2c6c5f_3.conda,MIT
 lerc,4.2.0,93d666f63f284ef77b87b0b1f77b70f7d36d315a132f9afa64bc0012d937ba39,https://conda.anaconda.org/conda-forge/win-64/lerc-4.2.0-hd936e49_0.conda,Apache-2.0
 libcurl,8.21.0,bf5445ab8acfaccaf511d774f131cf0d99c5eef6b8def270e832ad26970d5011,https://conda.anaconda.org/conda-forge/win-64/libcurl-8.21.0-hdb0ef4a_5.conda,curl
 libdeflate,1.25,af1cda21d4653f594fbef20aa4e1ff158a546902b3307ef8af9a9b44b43862d2,https://conda.anaconda.org/conda-forge/win-64/libdeflate-1.25-h1a1d4e4_1.conda,MIT
-libexpat,2.8.1,1a54d874addda73b6f7164d5f3905821277a1831bcc05edd74b3085391688571,https://conda.anaconda.org/conda-forge/win-64/libexpat-2.8.1-hac47afa_1.conda,MIT
-libffi,3.7.0,613e8077c5cca5df7fe84ade7d5050301bee3c6c4c450ffe61d34a349ab4f11c,https://conda.anaconda.org/conda-forge/win-64/libffi-3.7.0-h3d046cb_1.conda,MIT
 libfreetype6,2.14.3,cbc650854003e434d4ff6c7b1a2667e38a4242ad8a391a1c5ff89721624065ce,https://conda.anaconda.org/conda-forge/win-64/libfreetype6-2.14.3-hdbac1cb_2.conda,GPL-2.0-only OR FTL
-libglib,2.88.3,16a4171f4f0c71262e2839a8631f752bc65bb96535c2e72eb2f708d6d616afcf,https://conda.anaconda.org/conda-forge/win-64/libglib-2.88.3-ha564072_4.conda,LGPL-2.1-or-later
-libiconv,1.18,35e04e3ddac7720fc7c550a1c9f998604299d6a7bd1f3ec9b2825d825061daa2,https://conda.anaconda.org/conda-forge/win-64/libiconv-1.18-hc1393d2_3.conda,LGPL-2.1-only
-libintl,0.22.5,85b50be2209f3b8a873830ec9894477d260f4c7ba9540e65959f5812bf7219f8,https://conda.anaconda.org/conda-forge/win-64/libintl-0.22.5-h5728263_4.conda,LGPL-2.1-or-later
 libjpeg-turbo,3.2.0,df78ab4c0eecb3dd9331898f96baeed8e5ca1c363346332517abeb0b614b9a53,https://conda.anaconda.org/conda-forge/win-64/libjpeg-turbo-3.2.0-hfd05255_1.conda,IJG AND BSD-3-Clause AND Zlib
 liblzma,5.8.3,d36c4a1e1f80fd08e18a407e03622ff2f34dfdd022da6488ad19603dea19e6d5,https://conda.anaconda.org/conda-forge/win-64/liblzma-5.8.3-hfd05255_1.conda,0BSD
 libpng,1.6.58,8c49c32adf3ba2c59783630b82377f54ab72204ea99e2bafc90a47a8e25c1032,https://conda.anaconda.org/conda-forge/win-64/libpng-1.6.58-hdc8cecf_1.conda,zlib-acknowledgement
@@ -23,11 +14,6 @@ libtiff,4.7.2,3575a092e3e52625a1767804a4ebd321becaadf61b63dcd6735ebb88c0b3c359,h
 libzlib,1.3.2,0629c2cc0404d3bb29d6baa7b4ba62da80797015e86de050db81ea5a07050527,https://conda.anaconda.org/conda-forge/win-64/libzlib-1.3.2-hfd05255_3.conda,Zlib
 openjpeg,2.5.4,d1c630ccd9ae0898b48d84e986f4c330f66a25e535f99efe8cbf03f042b33da5,https://conda.anaconda.org/conda-forge/win-64/openjpeg-2.5.4-h90fa87c_2.conda,BSD-2-Clause
 openssl,3.5.7,f68f952f5b38643688381325757b7b0548d7d6f66cf9d777f95db7b382a96882,https://conda.anaconda.org/conda-forge/win-64/openssl-3.5.7-hf411b9b_1.conda,Apache-2.0
-pcre2,10.47,d8e9ea26b52a09d880d1e5371830c8dd5b4c099a6db64dbdf8236440744b7499,https://conda.anaconda.org/conda-forge/win-64/pcre2-10.47-h8466c1e_1.conda,BSD-3-Clause
-pixman,0.46.4,cad8b94c2b00264a15d469eed6dc53aac1c59c6d46f27ad1d91bfaf227cf136a,https://conda.anaconda.org/conda-forge/win-64/pixman-0.46.4-h5112557_3.conda,MIT
 poppler,26.07.0,3fdbb4caf50ecae4fa447cb7a7d6d5b521a39ae8d4de4f6565e0ce9cd6d7f903,https://conda.anaconda.org/conda-forge/win-64/poppler-26.07.0-h6618ce5_3.conda,GPL-2.0-or-later
 poppler-data,0.4.12,2f227e17b3c0346112815faa605502b66c1c4511a856127f2899abf15a98a2cf,https://conda.anaconda.org/conda-forge/noarch/poppler-data-0.4.12-hd8ed1ab_0.conda,BSD-3-Clause AND (GPL-2.0-only OR GPL-3.0-only)
-ucrt,10.0.26100.0,3005729dce6f3d3f5ec91dfc49fc75a0095f9cd23bab49efb899657297ac91a5,https://conda.anaconda.org/conda-forge/win-64/ucrt-10.0.26100.0-h57928b3_0.conda,LicenseRef-MicrosoftWindowsSDK10
-vc14_runtime,14.44.35208,cccaf9fe5e2a8d04d5a56a5a77d2392a0ed2a7d1669dabf16fd21e6270a0e9ae,https://conda.anaconda.org/conda-forge/win-64/vc14_runtime-14.44.35208-h818238b_42.conda,LicenseRef-MicrosoftVisualCpp2015-2022Runtime
-vcomp14,14.44.35208,fd7aeae7ca092213a1e4ac50cec26e825792a12c642538614a892ab3ec3590d8,https://conda.anaconda.org/conda-forge/win-64/vcomp14-14.44.35208-h818238b_42.conda,LicenseRef-MicrosoftVisualCpp2015-2022Runtime
 zstd,1.5.7,ca7daae4f218a11fab82cc2857f0ea518ec3f46acec60490485347a4c22c6b3e,https://conda.anaconda.org/conda-forge/win-64/zstd-1.5.7-h534d264_7.conda,BSD-3-Clause

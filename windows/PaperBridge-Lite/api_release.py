@@ -142,7 +142,7 @@ def verify(app, pin):
             verify_job(app,script,Path(sys.argv[1]) if script.name=="api_workflow.py" else
                        Path(sys.argv[1])/"layout-input.json",sys.argv[2])
             permitted[script]={tuple(sys.argv[1:])}
-        if (data["mode"]!="candidate-lite" or data["version"]!="5.0.0-rc.5" or app!=root/Path(data["app"])
+        if (data["mode"]!="candidate-lite" or data["version"]!="5.0.0-rc.7" or app!=root/Path(data["app"])
                 or _pb.DATA_ROOT/data["work"]!=_pb.WORK or root/Path(data["entry"])!=entry
                 or tuple(sys.argv[1:]) not in permitted.get(Path(sys.argv[0]).resolve(),set())
                 or app.resolve(strict=True)!=app or Path(__file__).resolve()!=app/"api_release.py"
